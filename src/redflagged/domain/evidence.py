@@ -48,10 +48,9 @@ class CheckResult:
         for e in self.evidence:
             if e.check != self.check:
                 raise ValueError(f"evidence from {e.check!r} inside result of {self.check!r}")
-        if not self.completed and self.evidence:
-            # A failed check may still report what it saw before failing, but only as clues.
-            if any(e.strength is not Strength.CLUE for e in self.evidence):
-                raise ValueError("a check that did not complete may only report CLUE evidence")
+        # A failed check may still report what it saw before failing, but only as clues.
+        if not self.completed and any(e.strength is not Strength.CLUE for e in self.evidence):
+            raise ValueError("a check that did not complete may only report CLUE evidence")
 
     @classmethod
     def failed(cls, check: str, error: str, duration_ms: int = 0) -> CheckResult:

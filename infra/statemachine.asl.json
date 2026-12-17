@@ -1,0 +1,280 @@
+{
+  "Comment": "Red Flagged manager: run only the needed checks in parallel; each has a time limit, two retries for temporary faults and a catch that returns completed=false. Rules decide in the Finish step.",
+  "StartAt": "RunChecks",
+  "TimeoutSeconds": 900,
+  "States": {
+    "RunChecks": {
+      "Type": "Map",
+      "ItemsPath": "$.checks",
+      "MaxConcurrency": 8,
+      "ItemSelector": {
+        "job_id.$": "$.job_id",
+        "item.$": "$.item",
+        "check.$": "$$.Map.Item.Value"
+      },
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+        "StartAt": "NeedsSandbox",
+        "States": {
+          "NeedsSandbox": {
+            "Type": "Choice",
+            "Choices": [
+              {
+                "Or": [
+                  {
+                    "Variable": "$.check",
+                    "StringEquals": "link"
+                  },
+                  {
+                    "Variable": "$.check",
+                    "StringEquals": "tool"
+                  }
+                ],
+                "Next": "PrepareSandbox"
+              }
+            ],
+            "Default": "RunCheck"
+          },
+          "RunCheck": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Parameters": {
+              "FunctionName": "${RunCheckFunctionArn}",
+              "Payload": {
+                "job_id.$": "$.job_id",
+                "item.$": "$.item",
+                "check.$": "$.check"
+              }
+            },
+            "TimeoutSeconds": 180,
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Lambda.ServiceException",
+                  "Lambda.AWSLambdaException",
+                  "Lambda.SdkClientException",
+                  "Lambda.TooManyRequestsException",
+                  "TransientError"
+                ],
+                "IntervalSeconds": 2,
+                "MaxAttempts": 2,
+                "BackoffRate": 2.0,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "Catch": [
+              {
+                "ErrorEquals": [
+                  "States.ALL"
+                ],
+                "ResultPath": "$.error",
+                "Next": "CheckFailed"
+              }
+            ],
+            "OutputPath": "$.Payload",
+            "End": true
+          },
+          "PrepareSandbox": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Parameters": {
+              "FunctionName": "${PrepareSandboxFunctionArn}",
+              "Payload": {
+                "job_id.$": "$.job_id",
+                "item.$": "$.item",
+                "check.$": "$.check"
+              }
+            },
+            "TimeoutSeconds": 30,
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Lambda.ServiceException",
+                  "Lambda.AWSLambdaException",
+                  "Lambda.SdkClientException",
+                  "Lambda.TooManyRequestsException",
+                  "TransientError"
+                ],
+                "IntervalSeconds": 2,
+                "MaxAttempts": 2,
+                "BackoffRate": 2.0,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "Catch": [
+              {
+                "ErrorEquals": [
+                  "States.ALL"
+                ],
+                "ResultPath": "$.error",
+                "Next": "CheckFailed"
+              }
+            ],
+            "ResultSelector": {
+              "value.$": "$.Payload"
+            },
+            "ResultPath": "$.sandbox",
+            "Next": "SandboxNeeded"
+          },
+          "RunSandbox": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::ecs:runTask.sync",
+            "Parameters": {
+              "Cluster": "${SandboxClusterArn}",
+              "TaskDefinition": "${SandboxTaskDefinitionArn}",
+              "LaunchType": "FARGATE",
+              "PlatformVersion": "LATEST",
+              "NetworkConfiguration.$": "$.sandbox.value.network",
+              "Overrides.$": "$.sandbox.value.overrides",
+              "PropagateTags": "TASK_DEFINITION"
+            },
+            "ResultPath": null,
+            "TimeoutSeconds": 300,
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "ECS.AmazonECSException",
+                  "ECS.ServerException",
+                  "ECS.ThrottlingException",
+                  "States.TaskFailed"
+                ],
+                "IntervalSeconds": 5,
+                "MaxAttempts": 2,
+                "BackoffRate": 2.0,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "Catch": [
+              {
+                "ErrorEquals": [
+                  "States.ALL"
+                ],
+                "ResultPath": "$.error",
+                "Next": "CollectSandbox"
+              }
+            ],
+            "Next": "CollectSandbox"
+          },
+          "CollectSandbox": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Parameters": {
+              "FunctionName": "${CollectSandboxFunctionArn}",
+              "Payload": {
+                "job_id.$": "$.job_id",
+                "item.$": "$.item",
+                "check.$": "$.check",
+                "sandbox.$": "$.sandbox.value"
+              }
+            },
+            "TimeoutSeconds": 60,
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Lambda.ServiceException",
+                  "Lambda.AWSLambdaException",
+                  "Lambda.SdkClientException",
+                  "Lambda.TooManyRequestsException",
+                  "TransientError"
+                ],
+                "IntervalSeconds": 2,
+                "MaxAttempts": 2,
+                "BackoffRate": 2.0,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "Catch": [
+              {
+                "ErrorEquals": [
+                  "States.ALL"
+                ],
+                "ResultPath": "$.error",
+                "Next": "CheckFailed"
+              }
+            ],
+            "OutputPath": "$.Payload",
+            "End": true
+          },
+          "CheckFailed": {
+            "Type": "Pass",
+            "Parameters": {
+              "schema_version": 1,
+              "job_id.$": "$.job_id",
+              "check.$": "$.check",
+              "completed": false,
+              "evidence": [],
+              "video_key": null,
+              "duration_ms": 0,
+              "error": "the check failed or reached its time limit"
+            },
+            "End": true
+          },
+          "SandboxNeeded": {
+            "Type": "Choice",
+            "Choices": [
+              {
+                "Variable": "$.sandbox.value.run",
+                "BooleanEquals": false,
+                "Next": "SandboxSkipped"
+              }
+            ],
+            "Default": "RunSandbox"
+          },
+          "SandboxSkipped": {
+            "Type": "Pass",
+            "OutputPath": "$.sandbox.value.result",
+            "End": true
+          }
+        }
+      },
+      "ResultPath": "$.results",
+      "Next": "Finish"
+    },
+    "Finish": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${FinishFunctionArn}",
+        "Payload": {
+          "job_id.$": "$.job_id",
+          "results.$": "$.results"
+        }
+      },
+      "OutputPath": "$.Payload",
+      "TimeoutSeconds": 120,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException",
+            "TransientError",
+            "States.TaskFailed"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "FinishFailed"
+        }
+      ],
+      "End": true
+    },
+    "FinishFailed": {
+      "Type": "Fail",
+      "Error": "FinishFailed",
+      "Cause": "Could not decide or reply; see the Finish Lambda logs. The job alarm will fire."
+    }
+  }
+}

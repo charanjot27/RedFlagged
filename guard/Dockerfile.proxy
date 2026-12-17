@@ -1,0 +1,10 @@
+# Egress allow-list proxy for `redflagged-guard run`.
+# Build from the repository root:  docker build -f guard/Dockerfile.proxy -t redflagged-guard-proxy .
+FROM python:3.13-slim
+RUN pip install --no-cache-dir "cedarpy>=4,<5"
+COPY src/redflagged/__init__.py /opt/rfguard/redflagged/__init__.py
+COPY src/redflagged/guard /opt/rfguard/redflagged/guard
+ENV PYTHONPATH=/opt/rfguard PYTHONDONTWRITEBYTECODE=1
+USER 65534:65534
+EXPOSE 3128
+ENTRYPOINT ["python", "-m", "redflagged.guard.egress_proxy"]

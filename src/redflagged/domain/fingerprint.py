@@ -6,6 +6,7 @@ number is easy to guess. Files use SHA-256 of their bytes (the bytes are not gue
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import re
@@ -15,8 +16,21 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 # Remove tracking codes only. Anything else in the query may change what the page shows.
 _TRACKING_PARAMS = frozenset(
     {
-        "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "yclid", "igshid", "mc_cid",
-        "mc_eid", "_ga", "_gl", "ref_src", "si", "spm",
+        "fbclid",
+        "gclid",
+        "dclid",
+        "gbraid",
+        "wbraid",
+        "msclkid",
+        "yclid",
+        "igshid",
+        "mc_cid",
+        "mc_eid",
+        "_ga",
+        "_gl",
+        "ref_src",
+        "si",
+        "spm",
     }
 )
 _TRACKING_PREFIXES = ("utm_",)
@@ -28,10 +42,8 @@ def clean_url(url: str) -> str:
     parts = urlsplit(url.strip())
     scheme = parts.scheme.lower()
     host = (parts.hostname or "").lower().rstrip(".")
-    try:
+    with contextlib.suppress(UnicodeError):
         host = host.encode("idna").decode("ascii") if host else host
-    except UnicodeError:
-        pass
     port = parts.port
     netloc = host
     if port and not ((scheme == "http" and port == 80) or (scheme == "https" and port == 443)):

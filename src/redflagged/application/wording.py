@@ -92,6 +92,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "feedback_thanks": "Thank you. A person will review this.",
         "evidence_title": "What we found:",
         "video_caption": "Recording from our throwaway phone.",
+        "report_usage": "To report a scam number, send: /report followed by the number.",
+        "report_thanks": "Thank you. {count} people have reported this number. We never block a number on reports alone.",
     },
     "hi": {
         "checking": "जाँच हो रही है… हम इसे खोलकर देख रहे हैं ताकि आपको न खोलना पड़े।",
@@ -114,6 +116,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "feedback_thanks": "धन्यवाद। एक व्यक्ति इसकी समीक्षा करेगा।",
         "evidence_title": "हमें क्या मिला:",
         "video_caption": "हमारे जाँच वाले फ़ोन की रिकॉर्डिंग।",
+        "report_usage": "किसी धोखेबाज़ नंबर की रिपोर्ट के लिए भेजें: /report और फिर नंबर।",
+        "report_thanks": "धन्यवाद। {count} लोगों ने इस नंबर की रिपोर्ट की है। सिर्फ़ रिपोर्ट के आधार पर हम कोई नंबर ब्लॉक नहीं करते।",
     },
     "pa": {
         "checking": "ਜਾਂਚ ਹੋ ਰਹੀ ਹੈ… ਅਸੀਂ ਇਸਨੂੰ ਖੋਲ੍ਹ ਕੇ ਵੇਖ ਰਹੇ ਹਾਂ ਤਾਂ ਜੋ ਤੁਹਾਨੂੰ ਨਾ ਖੋਲ੍ਹਣਾ ਪਵੇ।",
@@ -135,6 +139,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "feedback_thanks": "ਧੰਨਵਾਦ। ਇੱਕ ਵਿਅਕਤੀ ਇਸਦੀ ਸਮੀਖਿਆ ਕਰੇਗਾ।",
         "evidence_title": "ਸਾਨੂੰ ਕੀ ਮਿਲਿਆ:",
         "video_caption": "ਸਾਡੇ ਜਾਂਚ ਵਾਲੇ ਫ਼ੋਨ ਦੀ ਰਿਕਾਰਡਿੰਗ।",
+        "report_usage": "ਕਿਸੇ ਧੋਖੇਬਾਜ਼ ਨੰਬਰ ਦੀ ਰਿਪੋਰਟ ਲਈ ਭੇਜੋ: /report ਅਤੇ ਫਿਰ ਨੰਬਰ।",
+        "report_thanks": "ਧੰਨਵਾਦ। {count} ਲੋਕਾਂ ਨੇ ਇਸ ਨੰਬਰ ਦੀ ਰਿਪੋਰਟ ਕੀਤੀ ਹੈ। ਸਿਰਫ਼ ਰਿਪੋਰਟਾਂ ਤੇ ਅਸੀਂ ਨੰਬਰ ਬਲੌਕ ਨਹੀਂ ਕਰਦੇ।",
     },
     "hinglish": {
         "checking": "Check ho raha hai… hum ise khol kar dekh rahe hain taaki aapko na kholna pade.",
@@ -157,6 +163,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "feedback_thanks": "Dhanyavaad. Ek insaan ise review karega.",
         "evidence_title": "Humein kya mila:",
         "video_caption": "Humare jaanch wale phone ki recording.",
+        "report_usage": "Scam number report karne ke liye bhejiye: /report aur phir number.",
+        "report_thanks": "Dhanyavaad. {count} logon ne is number ki report ki hai. Sirf reports par hum number block nahi karte.",
     },
 }
 

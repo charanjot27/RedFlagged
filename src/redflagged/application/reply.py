@@ -32,7 +32,9 @@ _SAFE_WORDS = re.compile(
 )
 _LINK_RE = re.compile(r"(?i)(https?://|www\.|\b[a-z0-9-]+\.(com|in|net|org|xyz|top|info|co|io|app|link)\b)")
 _VERDICT_WORDS: dict[Verdict, re.Pattern[str]] = {
-    Verdict.DANGER: re.compile(r"(?i)(\bdanger(ous)?\b|\bscam\b|\bfraud\b|ख़तरा|खतरा|ਖ਼ਤਰਾ|\bkhatra\b|\bfalse\b)"),
+    Verdict.DANGER: re.compile(
+        r"(?i)(\bdanger(ous)?\b|\bscam\b|\bfraud\b|ख़तरा|खतरा|ਖ਼ਤਰਾ|\bkhatra\b|\bfalse\b)"
+    ),
     Verdict.NOT_SURE: re.compile(r"(?i)(not sure|pakka nahi|पक्का नहीं|ਪੱਕਾ ਨਹੀਂ|uncertain)"),
     Verdict.NOTHING_BAD_FOUND: re.compile(
         r"(?i)(nothing bad|kuch bura nahi|कुछ बुरा नहीं|ਕੁਝ ਮਾੜਾ ਨਹੀਂ|no problem|all clear|\bfine\b|\bokay\b)"
@@ -50,6 +52,7 @@ class Outcome:
     model_version: str
     checked_at: float
     is_news: bool = False
+    fact_checked_false: bool = False
     failed_checks: tuple[str, ...] = ()
     video_key: str | None = None
     artifacts: dict[str, str] = field(default_factory=dict)
@@ -64,6 +67,7 @@ class Outcome:
             "model_version": self.model_version,
             "checked_at": self.checked_at,
             "is_news": self.is_news,
+            "fact_checked_false": self.fact_checked_false,
             "failed_checks": list(self.failed_checks),
             "video_key": self.video_key,
             "artifacts": dict(self.artifacts),
@@ -75,15 +79,20 @@ class Outcome:
             job_id=str(d["job_id"]),
             kind=ItemKind(str(d["kind"])),
             verdict=Verdict(str(d["verdict"])),
-            reasons=tuple(str(r) for r in d.get("reasons", []) or []),  # type: ignore[union-attr]
+            reasons=_strings(d.get("reasons")),
             rules_version=str(d.get("rules_version", "")),
             model_version=str(d.get("model_version", "")),
             checked_at=float(d.get("checked_at", 0) or 0),  # type: ignore[arg-type]
             is_news=bool(d.get("is_news", False)),
-            failed_checks=tuple(str(c) for c in d.get("failed_checks", []) or []),  # type: ignore[union-attr]
+            fact_checked_false=bool(d.get("fact_checked_false", False)),
+            failed_checks=_strings(d.get("failed_checks")),
             video_key=str(d["video_key"]) if d.get("video_key") else None,
             artifacts={str(k): str(v) for k, v in dict(d.get("artifacts") or {}).items()},  # type: ignore[call-overload]
         )
+
+
+def _strings(value: object) -> tuple[str, ...]:
+    return tuple(str(v) for v in value) if isinstance(value, (list, tuple)) else ()
 
 
 @dataclass(frozen=True)
@@ -105,10 +114,9 @@ def explanation_is_acceptable(text: str, verdict: Verdict, reasons: Sequence[str
         if match.group(0).lower() not in allowed_links:
             return False
     for other, pattern in _VERDICT_WORDS.items():
-        if other is not verdict and pattern.search(text):
-            # Allow words that are already present in our own evidence (e.g. "fraud" in a reason).
-            if not any(pattern.search(r) for r in reasons):
-                return False
+        # Words of another verdict are allowed only if our own evidence already uses them.
+        if other is not verdict and pattern.search(text) and not any(pattern.search(r) for r in reasons):
+            return False
     return True
 
 
@@ -120,7 +128,10 @@ class ReplyService:
     def compose(self, outcome: Outcome, language: str | None) -> Reply:
         lang = wording.lang(language)
         news = outcome.is_news
-        parts = [wording.headline(outcome.verdict, lang, news=news)]
+        # A trusted fact-check saying "false" is one STRONG signal. The verdict stays with the rules;
+        # the news wording says plainly what the fact-checkers found (section 8.5).
+        shown = Verdict.DANGER if news and outcome.fact_checked_false else outcome.verdict
+        parts = [wording.headline(shown, lang, news=news)]
 
         body, used = self._body(outcome, lang)
         if body:
@@ -137,7 +148,8 @@ class ReplyService:
             parts.append(wording.HELPLINE[lang])
 
         text = "\n\n".join(parts)
-        return Reply(text=text, audio=self._speak(text, lang), video_key=outcome.video_key, used_explainer=used)
+        audio = self._speak(text, lang)
+        return Reply(text=text, audio=audio, video_key=outcome.video_key, used_explainer=used)
 
     def _body(self, outcome: Outcome, lang: str) -> tuple[str, bool]:
         reasons = list(outcome.reasons)

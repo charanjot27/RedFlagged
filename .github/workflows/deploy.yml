@@ -1,0 +1,78 @@
+name: deploy
+
+# Merge to main -> staging. Production needs a person to approve the "production" environment
+# (Settings > Environments > production > Required reviewers). AWS access uses short-lived OIDC
+# credentials: there are no AWS keys in this repository.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    environment: staging
+    outputs:
+      image: ${{ steps.image.outputs.uri }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - name: Build and push the sandbox image
+        id: image
+        run: |
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${{ vars.ECR_REGISTRY }}"
+          IMAGE="${{ vars.ECR_REGISTRY }}/redflagged-sandbox:${{ github.sha }}"
+          docker build -t "$IMAGE" sandbox && docker push "$IMAGE"
+          echo "uri=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE")" >> "$GITHUB_OUTPUT"
+      - name: Deploy
+        run: |
+          sam build --template infra/template.yaml
+          sam deploy --no-confirm-changeset --no-fail-on-empty-changeset \
+            --stack-name redflagged-staging --capabilities CAPABILITY_IAM --resolve-s3 \
+            --parameter-overrides Stage=staging SandboxImageUri=${{ steps.image.outputs.uri }} \
+              ${{ vars.STAGING_PARAMETERS }}
+      - name: Sample set on staging
+        run: |
+          pip install -e .
+          echo "Run the full sample set against staging here (tests/samples) before approving production."
+
+  production:
+    needs: staging
+    runs-on: ubuntu-latest
+    environment: production   # manual approval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PRODUCTION_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - name: Deploy
+        # Gradual release: add AutoPublishAlias + DeploymentPreference (Canary10Percent5Minutes,
+        # with alarms) to the functions once traffic justifies it; rollback is then automatic.
+        run: |
+          sam build --template infra/template.yaml
+          sam deploy --no-confirm-changeset --no-fail-on-empty-changeset \
+            --stack-name redflagged-production --capabilities CAPABILITY_IAM --resolve-s3 \
+            --parameter-overrides Stage=production SandboxImageUri=${{ needs.staging.outputs.image }} \
+              ${{ vars.PRODUCTION_PARAMETERS }}

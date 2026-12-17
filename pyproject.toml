@@ -30,6 +30,9 @@ redflagged-guard = "redflagged.guard.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+redflagged = ["data/*.txt", "data/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
@@ -48,6 +51,7 @@ ignore = ["S101", "S603", "S607", "S311", "RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "B"]
+"src/redflagged/application/wording.py" = ["E501"]  # user-facing sentences are kept whole
 
 [tool.mypy]
 python_version = "3.12"

@@ -1,0 +1,5 @@
+{
+  "allow_hosts": ["api.anthropic.com", "registry.npmjs.org", "pypi.org", "files.pythonhosted.org"],
+  "deny_paths": [".env*", "**/*.pem", "**/*.key", "secrets/**", ".aws/**", ".ssh/**"],
+  "allow_paths": []
+}

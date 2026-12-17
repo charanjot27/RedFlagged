@@ -1,0 +1,111 @@
+# Known genuine sites. One registrable domain per line, then optional brand words (comma-separated)
+# that scammers copy. Brand words are matched as whole parts of a host ("sbi-kyc.com"), so keep them
+# specific. Review this list often: a missing genuine site gets bait-tested, a wrong entry gets trusted.
+
+# --- banks ---
+sbi.co.in sbi,onlinesbi,yonosbi
+onlinesbi.sbi
+sbi.bank.in
+sbicard.com sbicard
+hdfcbank.com hdfcbank,hdfc
+hdfc.bank.in
+icicibank.com icicibank,icici
+icici.bank.in
+axisbank.com axisbank
+kotak.com kotakbank,kotak
+pnbindia.in pnbindia,pnb
+bankofbaroda.in bankofbaroda
+canarabank.com canarabank
+unionbankofindia.co.in unionbank
+indianbank.in indianbank
+bankofindia.co.in bankofindia
+centralbankofindia.co.in centralbank
+iob.in iob
+ucobank.com ucobank
+yesbank.in yesbank
+indusind.com indusind
+idfcfirstbank.com idfcfirst
+federalbank.co.in federalbank
+rbi.org.in rbi
+npci.org.in npci
+
+# --- payments and wallets ---
+paytm.com paytm
+phonepe.com phonepe
+bhimupi.org.in bhim
+mobikwik.com mobikwik
+amazonpay.in amazonpay
+razorpay.com razorpay
+gpay.app googlepay
+
+# --- government ---
+india.gov.in
+incometax.gov.in incometax,efiling
+uidai.gov.in uidai,aadhaar,aadhar
+epfindia.gov.in epfo,epfindia
+parivahan.gov.in parivahan,echallan
+cybercrime.gov.in cybercrime
+passportindia.gov.in passportindia
+gst.gov.in gstportal
+digilocker.gov.in digilocker
+umang.gov.in umang
+mygov.in
+pmkisan.gov.in pmkisan
+irctc.co.in irctc
+indiapost.gov.in indiapost
+nic.in
+gov.in
+
+# --- delivery ---
+bluedart.com bluedart
+delhivery.com delhivery
+dtdc.in dtdc
+ecomexpress.in ecomexpress
+xpressbees.com xpressbees
+shadowfax.in
+
+# --- shopping and food ---
+amazon.in
+amazon.com
+flipkart.com flipkart
+myntra.com myntra
+meesho.com meesho
+ajio.com
+nykaa.com
+swiggy.com swiggy
+zomato.com zomato
+bigbasket.com
+blinkit.com
+jiomart.com jiomart
+
+# --- telecom and utilities ---
+jio.com jio,myjio
+airtel.in airtel
+myvi.in
+bsnl.co.in bsnl
+tatapower.com
+adanielectricity.com
+bescom.co.in
+
+# --- insurance and jobs ---
+licindia.in licindia
+naukri.com naukri
+linkedin.com
+indeed.com
+
+# --- global ---
+google.com
+youtube.com
+whatsapp.com
+facebook.com
+instagram.com
+microsoft.com
+apple.com
+icloud.com
+github.com
+wikipedia.org
+x.com
+twitter.com
+telegram.org
+t.me
+netflix.com

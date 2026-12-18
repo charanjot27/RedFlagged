@@ -1,0 +1,81 @@
+# Deploying to AWS
+
+Nothing here has been run against a real account yet. Follow it on **staging** first.
+
+## 0. Accounts and region
+
+* Three accounts are best: staging, production, sandbox (throwaway computers). AWS Organizations.
+* Region `ap-south-1` (Mumbai). Before starting, confirm there: Bedrock model access for the model
+  you choose (or use a cross-region inference profile), Transcribe Streaming `hi-IN` and `en-IN`,
+  Polly voice `Kajal` (neural) for `hi-IN`/`en-IN`. Polly has no Punjabi voice: Punjabi replies are text.
+* Tools: AWS CLI v2, SAM CLI, Docker, Python 3.13.
+
+## 1. Secrets (never in the repository)
+
+```bash
+aws secretsmanager create-secret --name redflagged/staging/telegram \
+  --secret-string '{"bot_token":"<from BotFather>","webhook_secret":"<random 32+ chars>","fingerprint_key":"<random 64 hex>"}'
+# optional
+aws secretsmanager create-secret --name redflagged/staging/factcheck --secret-string '{"api_key":"<google key>"}'
+```
+
+Generate random values with `python -c "import secrets; print(secrets.token_hex(32))"`.
+`webhook_secret` may only use `A-Z a-z 0-9 _ -` (Telegram's rule).
+
+## 2. Sandbox network
+
+In the sandbox account (or a separate VPC): private subnets whose only route out is a NAT gateway
+(or the logging proxy), no peering to other VPCs, and a security group with **no inbound** rules
+and outbound 80/443 only. Note the subnet ids and security group id.
+
+## 3. Sandbox image
+
+```bash
+aws ecr create-repository --repository-name redflagged-sandbox --image-scanning-configuration scanOnPush=true
+docker build -f sandbox/Dockerfile -t redflagged-sandbox .
+docker tag redflagged-sandbox <account>.dkr.ecr.ap-south-1.amazonaws.com/redflagged-sandbox:v1
+docker push <account>.dkr.ecr.ap-south-1.amazonaws.com/redflagged-sandbox:v1
+```
+
+Use the pushed image **digest** (`...@sha256:...`) as `SandboxImageUri`.
+
+## 4. Deploy
+
+```bash
+sam build --template infra/template.yaml
+sam deploy --guided --stack-name redflagged-staging --capabilities CAPABILITY_IAM
+```
+
+Parameters: `Stage`, `TelegramSecretArn`, `FactCheckSecretArn` (optional), `BedrockModelId`
+(optional), `SandboxImageUri`, `SandboxSubnets`, `SandboxSecurityGroup`, `AlarmEmail`,
+`MonthlyBudgetUsd`. Confirm the SNS email subscription.
+
+## 5. Point Telegram at the webhook
+
+```bash
+export TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=...   # the same values as in the secret
+redflagged set-webhook "$(aws cloudformation describe-stacks --stack-name redflagged-staging \
+  --query "Stacks[0].Outputs[?OutputKey=='WebhookUrl'].OutputValue" --output text)"
+```
+
+## 6. Web pages
+
+Put `web/` on S3 + CloudFront (HTTPS is required for the microphone). Edit `web/config.js`:
+`apiBase` = the HTTP API URL (without `/v1`), `callsUrl` = the `CallsWebSocketUrl` output.
+
+## 7. Paid API keys
+
+```bash
+REDFLAGGED_MODE=aws TABLE_NAME=<MemoryTableName output> redflagged add-api-key "Acme Ltd"
+```
+
+## 8. Before launch
+
+Run the sample set on staging, practise a DynamoDB point-in-time restore, book an outside
+security test, and read the AWS Acceptable Use Policy (ask AWS in writing before handling real malware).
+
+## Known gaps
+
+* Video checks in Lambda need `ffmpeg`: add an ffmpeg Lambda layer or run `run_check` as a
+  container image for `deepfake` and `cheapfake` on videos. Without it those checks report Not sure.
+* Gradual (10%) releases: add `AutoPublishAlias` and `DeploymentPreference` once traffic exists.

@@ -1,0 +1,806 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Red Flagged - one stack per environment (staging, production). The throwaway computers
+  (Fargate sandbox) should live in a SEPARATE AWS account in production: pass that account's
+  private subnets and security group, or deploy infra/sandbox-account.md's stack there.
+
+Parameters:
+  Stage:
+    Type: String
+    AllowedValues: [staging, production]
+    Default: staging
+  TelegramSecretArn:
+    Type: String
+    Description: Secrets Manager secret with JSON {"bot_token","webhook_secret","fingerprint_key"}
+  FactCheckSecretArn:
+    Type: String
+    Default: ""
+    Description: Optional secret with JSON {"api_key"} for the Google Fact Check Tools API
+  BedrockModelId:
+    Type: String
+    Default: ""
+    Description: Optional Bedrock model or inference profile id for explanations (check it exists in this region)
+  PollyEnabled:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+  TextEndpointName:
+    Type: String
+    Default: ""
+    Description: Optional SageMaker endpoint hosting MuRIL. Empty = built-in rules model.
+  DeepfakeEndpointName:
+    Type: String
+    Default: ""
+  SandboxImageUri:
+    Type: String
+    Description: ECR image built from sandbox/Dockerfile (pin by digest)
+  SandboxSubnets:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Private subnets for throwaway computers. Their only way out must be the logging proxy / NAT.
+  SandboxSecurityGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Egress 80/443 only, no ingress, no route to your other VPCs.
+  AlarmEmail:
+    Type: String
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 200
+  DangerSpikePerHour:
+    Type: Number
+    Default: 200
+  ChecksPerHourPerUser:
+    Type: Number
+    Default: 20
+  DailyBudgetChecks:
+    Type: Number
+    Default: 5000
+
+Conditions:
+  HasFactCheck: !Not [!Equals [!Ref FactCheckSecretArn, ""]]
+  HasBedrock: !Not [!Equals [!Ref BedrockModelId, ""]]
+  HasTextEndpoint: !Not [!Equals [!Ref TextEndpointName, ""]]
+  HasDeepfakeEndpoint: !Not [!Equals [!Ref DeepfakeEndpointName, ""]]
+  PollyOn: !Equals [!Ref PollyEnabled, "true"]
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [x86_64]
+    CodeUri: ../src
+    Timeout: 30
+    MemorySize: 512
+    Tracing: Active
+    Environment:
+      Variables:
+        REDFLAGGED_MODE: aws
+        STAGE: !Ref Stage
+        TABLE_NAME: !Ref MemoryTable
+        BLOB_BUCKET: !Ref IncomingBucket
+        EVIDENCE_BUCKET: !Ref EvidenceBucket
+        PHOTO_INDEX_BUCKET: !Ref PhotoIndexBucket
+        KMS_KEY_ID: !GetAtt DataKey.Arn
+        TELEGRAM_SECRET_ARN: !Ref TelegramSecretArn
+        FACTCHECK_SECRET_ARN: !Ref FactCheckSecretArn
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
+        POLLY_ENABLED: !Ref PollyEnabled
+        TEXT_ENDPOINT: !Ref TextEndpointName
+        DEEPFAKE_ENDPOINT: !Ref DeepfakeEndpointName
+        CHECKS_PER_HOUR: !Ref ChecksPerHourPerUser
+        DAILY_BUDGET_CHECKS: !Ref DailyBudgetChecks
+        STATE_MACHINE_ARN: !Sub "arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:stateMachine:redflagged-${Stage}"
+        POWERTOOLS_SERVICE_NAME: redflagged
+
+Resources:
+  # ---------------------------------------------------------------- alarms and budget
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      KmsMasterKeyId: alias/aws/sns
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref AlarmEmail
+
+  Budget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub "redflagged-${Stage}"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: !Ref MonthlyBudgetUsd, Unit: USD}
+      NotificationsWithSubscribers:
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 25}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlarmEmail}]
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlarmEmail}]
+        - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 80}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlarmEmail}]
+
+  # ---------------------------------------------------------------- encryption and storage
+  DataKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: Red Flagged data key (memory table, buckets)
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AccountAdmin
+            Effect: Allow
+            Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"}
+            Action: "kms:*"
+            Resource: "*"
+
+  DataKeyAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: !Sub "alias/redflagged-${Stage}"
+      TargetKeyId: !Ref DataKey
+
+  MemoryTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: PK, AttributeType: S}
+        - {AttributeName: SK, AttributeType: S}
+      KeySchema:
+        - {AttributeName: PK, KeyType: HASH}
+        - {AttributeName: SK, KeyType: RANGE}
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
+      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId: !Ref DataKey
+
+  IncomingBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption: &kms_encryption
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: "aws:kms", KMSMasterKeyID: !GetAtt DataKey.Arn}
+            BucketKeyEnabled: true
+      PublicAccessBlockConfiguration: &no_public
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls: &owner_enforced
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      LifecycleConfiguration:
+        Rules:
+          - {Id: delete-originals-after-24h, Status: Enabled, ExpirationInDays: 1}
+
+  EvidenceBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption: *kms_encryption
+      PublicAccessBlockConfiguration: *no_public
+      OwnershipControls: *owner_enforced
+      LifecycleConfiguration:
+        Rules:
+          - {Id: delete-evidence-after-7d, Status: Enabled, ExpirationInDays: 7}
+
+  ModelsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption: *kms_encryption
+      PublicAccessBlockConfiguration: *no_public
+      OwnershipControls: *owner_enforced
+      VersioningConfiguration: {Status: Enabled}
+
+  PhotoIndexBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption: *kms_encryption
+      PublicAccessBlockConfiguration: *no_public
+      OwnershipControls: *owner_enforced
+      VersioningConfiguration: {Status: Enabled}
+
+  IncomingBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref IncomingBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: TlsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${IncomingBucket}"
+              - !Sub "arn:${AWS::Partition}:s3:::${IncomingBucket}/*"
+            Condition: {Bool: {"aws:SecureTransport": "false"}}
+
+  EvidenceBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref EvidenceBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: TlsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${EvidenceBucket}"
+              - !Sub "arn:${AWS::Partition}:s3:::${EvidenceBucket}/*"
+            Condition: {Bool: {"aws:SecureTransport": "false"}}
+
+  ModelsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ModelsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: TlsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${ModelsBucket}"
+              - !Sub "arn:${AWS::Partition}:s3:::${ModelsBucket}/*"
+            Condition: {Bool: {"aws:SecureTransport": "false"}}
+
+  PhotoIndexBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PhotoIndexBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: TlsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${PhotoIndexBucket}"
+              - !Sub "arn:${AWS::Partition}:s3:::${PhotoIndexBucket}/*"
+            Condition: {Bool: {"aws:SecureTransport": "false"}}
+
+  # ---------------------------------------------------------------- queue
+  WorkQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 360
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt DeadLetters.Arn
+        maxReceiveCount: 3
+
+  DeadLetters:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+
+  # ---------------------------------------------------------------- HTTP API (webhook + paid API)
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 200
+        ThrottlingRateLimit: 100
+      AccessLogSettings:
+        DestinationArn: !GetAtt HttpApiLogs.Arn
+        Format: '{"requestId":"$context.requestId","route":"$context.routeKey","status":"$context.status","latency":"$context.responseLatency"}'
+
+  HttpApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 30
+
+  IntakeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: redflagged.entrypoints.intake.handler
+      Timeout: 10
+      MemorySize: 256
+      Environment:
+        Variables:
+          QUEUE_URL: !Ref WorkQueue
+      Policies:
+        - SQSSendMessagePolicy: {QueueName: !GetAtt WorkQueue.QueueName}
+        - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TelegramSecretArn}
+      Events:
+        Webhook:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: /telegram/webhook, Method: POST}
+
+  DispatcherFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: redflagged.entrypoints.dispatcher.handler
+      Timeout: 60
+      MemorySize: 1024
+      ReservedConcurrentExecutions: 50
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref MemoryTable}
+        - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TelegramSecretArn}
+        - S3CrudPolicy: {BucketName: !Ref IncomingBucket}
+        - S3ReadPolicy: {BucketName: !Ref EvidenceBucket}
+        - KMSDecryptPolicy: {KeyId: !Ref DataKey}
+        - Statement:
+            - Effect: Allow
+              Action: [kms:GenerateDataKey, kms:Encrypt]
+              Resource: !GetAtt DataKey.Arn
+            - Effect: Allow
+              Action: states:StartExecution
+              Resource: !Sub "arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:stateMachine:redflagged-${Stage}"
+            - !If
+              - PollyOn
+              - {Effect: Allow, Action: polly:SynthesizeSpeech, Resource: "*"}
+              - !Ref AWS::NoValue
+            - !If
+              - HasBedrock
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/*"
+                  - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*"
+              - !Ref AWS::NoValue
+      Events:
+        Work:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt WorkQueue.Arn
+            BatchSize: 1
+            FunctionResponseTypes: [ReportBatchItemFailures]
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: redflagged.entrypoints.api.handler
+      Timeout: 30
+      MemorySize: 1024
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref MemoryTable}
+        - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TelegramSecretArn}
+        - S3CrudPolicy: {BucketName: !Ref IncomingBucket}
+        - KMSDecryptPolicy: {KeyId: !Ref DataKey}
+        - Statement:
+            - Effect: Allow
+              Action: [kms:GenerateDataKey, kms:Encrypt]
+              Resource: !GetAtt DataKey.Arn
+            - Effect: Allow
+              Action: states:StartExecution
+              Resource: !Sub "arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:stateMachine:redflagged-${Stage}"
+            - Effect: Allow
+              Action: transcribe:StartStreamTranscriptionWebSocket
+              Resource: "*"
+      Events:
+        PostCheck:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: /v1/checks, Method: POST}
+        GetCheck:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: "/v1/checks/{id}", Method: GET}
+        Feedback:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: "/v1/checks/{id}/feedback", Method: POST}
+        CallSession:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: /v1/calls/session, Method: POST}
+
+  # ---------------------------------------------------------------- manager (Step Functions)
+  RunCheckFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: redflagged.entrypoints.run_check.handler
+      Timeout: 180
+      MemorySize: 2048
+      EphemeralStorage: {Size: 2048}
+      Policies:
+        - DynamoDBReadPolicy: {TableName: !Ref MemoryTable}
+        - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TelegramSecretArn}
+        - S3ReadPolicy: {BucketName: !Ref IncomingBucket}
+        - S3CrudPolicy: {BucketName: !Ref EvidenceBucket}
+        - S3ReadPolicy: {BucketName: !Ref PhotoIndexBucket}
+        - KMSDecryptPolicy: {KeyId: !Ref DataKey}
+        - Statement:
+            - Effect: Allow
+              Action: [kms:GenerateDataKey, kms:Encrypt]
+              Resource: !GetAtt DataKey.Arn
+            - !If
+              - HasFactCheck
+              - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref FactCheckSecretArn}
+              - !Ref AWS::NoValue
+            - !If
+              - HasTextEndpoint
+              - Effect: Allow
+                Action: sagemaker:InvokeEndpoint
+                Resource: !Sub "arn:${AWS::Partition}:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint/${TextEndpointName}"
+              - !Ref AWS::NoValue
+            - !If
+              - HasDeepfakeEndpoint
+              - Effect: Allow
+                Action: sagemaker:InvokeEndpoint
+                Resource: !Sub "arn:${AWS::Partition}:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint/${DeepfakeEndpointName}"
+              - !Ref AWS::NoValue
+            - !If
+              - HasBedrock
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/*"
+                  - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*"
+              - !Ref AWS::NoValue
+
+  PrepareSandboxFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: redflagged.entrypoints.prepare_sandbox.handler
+      Timeout: 30
+      Environment:
+        Variables:
+          SANDBOX_CLUSTER: !Ref SandboxCluster
+          SANDBOX_TASK_DEFINITION: !Ref SandboxTaskDefinition
+          SANDBOX_SUBNETS: !Join [",", !Ref SandboxSubnets]
+          SANDBOX_SECURITY_GROUPS: !Ref SandboxSecurityGroup
+      Policies:
+        - DynamoDBReadPolicy: {TableName: !Ref MemoryTable}
+        - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TelegramSecretArn}
+        # Presigned URLs carry this role's permissions: read the item, write the result and video.
+        - S3ReadPolicy: {BucketName: !Ref IncomingBucket}
+        - S3CrudPolicy: {BucketName: !Ref EvidenceBucket}
+        - KMSDecryptPolicy: {KeyId: !Ref DataKey}
+        - Statement:
+            - Effect: Allow
+              Action: [kms:GenerateDataKey, kms:Encrypt]
+              Resource: !GetAtt DataKey.Arn
+
+  CollectSandboxFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: redflagged.entrypoints.collect_sandbox.handler
+      Timeout: 60
+      Environment:
+        Variables:
+          SANDBOX_CLUSTER: !Ref SandboxCluster
+          SANDBOX_TASK_DEFINITION: !Ref SandboxTaskDefinition
+      Policies:
+        - DynamoDBReadPolicy: {TableName: !Ref MemoryTable}
+        - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TelegramSecretArn}
+        - S3CrudPolicy: {BucketName: !Ref EvidenceBucket}
+        - KMSDecryptPolicy: {KeyId: !Ref DataKey}
+
+  FinishFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: redflagged.entrypoints.finish.handler
+      Timeout: 120
+      MemorySize: 1024
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref MemoryTable}
+        - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TelegramSecretArn}
+        - S3CrudPolicy: {BucketName: !Ref IncomingBucket}
+        - S3ReadPolicy: {BucketName: !Ref EvidenceBucket}
+        - KMSDecryptPolicy: {KeyId: !Ref DataKey}
+        - Statement:
+            - !If
+              - PollyOn
+              - {Effect: Allow, Action: polly:SynthesizeSpeech, Resource: "*"}
+              - !Ref AWS::NoValue
+            - !If
+              - HasBedrock
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/*"
+                  - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*"
+              - !Ref AWS::NoValue
+
+  FinishLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${FinishFunction}"
+      RetentionInDays: 30
+
+  ManagerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 30
+
+  Manager:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: !Sub "redflagged-${Stage}"
+      Type: STANDARD
+      DefinitionUri: statemachine.asl.json
+      DefinitionSubstitutions:
+        RunCheckFunctionArn: !GetAtt RunCheckFunction.Arn
+        PrepareSandboxFunctionArn: !GetAtt PrepareSandboxFunction.Arn
+        CollectSandboxFunctionArn: !GetAtt CollectSandboxFunction.Arn
+        FinishFunctionArn: !GetAtt FinishFunction.Arn
+        SandboxClusterArn: !GetAtt SandboxCluster.Arn
+        SandboxTaskDefinitionArn: !Ref SandboxTaskDefinition
+      Tracing: {Enabled: true}
+      Logging:
+        Level: ERROR
+        IncludeExecutionData: false
+        Destinations:
+          - CloudWatchLogsLogGroup: {LogGroupArn: !GetAtt ManagerLogs.Arn}
+      Policies:
+        - LambdaInvokePolicy: {FunctionName: !Ref RunCheckFunction}
+        - LambdaInvokePolicy: {FunctionName: !Ref PrepareSandboxFunction}
+        - LambdaInvokePolicy: {FunctionName: !Ref CollectSandboxFunction}
+        - LambdaInvokePolicy: {FunctionName: !Ref FinishFunction}
+        - CloudWatchLogsFullAccess
+        - Statement:
+            - Effect: Allow
+              Action: ecs:RunTask
+              Resource: !Ref SandboxTaskDefinition
+            - Effect: Allow
+              Action: [ecs:StopTask, ecs:DescribeTasks]
+              Resource: "*"
+              Condition: {ArnEquals: {"ecs:cluster": !GetAtt SandboxCluster.Arn}}
+            - Effect: Allow
+              Action: iam:PassRole
+              Resource: !GetAtt SandboxExecutionRole.Arn
+            - Effect: Allow
+              Action: [events:PutTargets, events:PutRule, events:DescribeRule]
+              Resource: !Sub "arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/StepFunctionsGetEventsForECSTaskRule"
+
+  # ---------------------------------------------------------------- throwaway computers (Fargate)
+  # No task role at all: code inside cannot call AWS. Results leave only through one-time
+  # presigned upload addresses. In production run this in a separate AWS account.
+  SandboxCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterSettings: [{Name: containerInsights, Value: enabled}]
+
+  SandboxLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  SandboxExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+
+  SandboxTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub "redflagged-sandbox-${Stage}"
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: "2048"
+      Memory: "4096"
+      EphemeralStorage: {SizeInGiB: 30}
+      ExecutionRoleArn: !GetAtt SandboxExecutionRole.Arn
+      RuntimePlatform: {OperatingSystemFamily: LINUX, CpuArchitecture: X86_64}
+      ContainerDefinitions:
+        - Name: sandbox
+          Image: !Ref SandboxImageUri
+          Essential: true
+          User: pwuser                  # non-root user baked into sandbox/Dockerfile
+          ReadonlyRootFilesystem: false   # Chromium needs a writable /tmp and profile folder
+          StopTimeout: 10
+          LinuxParameters:
+            InitProcessEnabled: true
+            Capabilities:
+              Drop: [ALL]
+              Add: [SYS_PTRACE]           # strace watches the tool being tested
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref SandboxLogs
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: sandbox
+
+  # ---------------------------------------------------------------- live calls (WebSocket)
+  CallsApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub "redflagged-calls-${Stage}"
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: "$request.body.action"
+
+  CallsIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref CallsApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${CallSocketFunction.Arn}/invocations"
+
+  CallsConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref CallsApi
+      RouteKey: $connect
+      Target: !Sub "integrations/${CallsIntegration}"
+
+  CallsDisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref CallsApi
+      RouteKey: $disconnect
+      Target: !Sub "integrations/${CallsIntegration}"
+
+  CallsDefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref CallsApi
+      RouteKey: $default
+      Target: !Sub "integrations/${CallsIntegration}"
+
+  CallsStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref CallsApi
+      StageName: calls
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 20
+
+  CallSocketFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: redflagged.entrypoints.call_socket.handler
+      Timeout: 10
+      MemorySize: 512
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref MemoryTable}
+        - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TelegramSecretArn}
+        - KMSDecryptPolicy: {KeyId: !Ref DataKey}
+        - Statement:
+            - Effect: Allow
+              Action: [kms:GenerateDataKey, kms:Encrypt]
+              Resource: !GetAtt DataKey.Arn
+            - Effect: Allow
+              Action: execute-api:ManageConnections
+              Resource: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${CallsApi}/calls/POST/@connections/*"
+            - !If
+              - HasTextEndpoint
+              - Effect: Allow
+                Action: sagemaker:InvokeEndpoint
+                Resource: !Sub "arn:${AWS::Partition}:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint/${TextEndpointName}"
+              - !Ref AWS::NoValue
+
+  CallSocketPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref CallSocketFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${CallsApi}/*"
+
+  # ---------------------------------------------------------------- alarms (docs/runbooks)
+  DeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: "Messages in the dead-letter queue. Runbook: docs/runbooks/dead-letter-queue.md"
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{Name: QueueName, Value: !GetAtt DeadLetters.QueueName}]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  FailedWorkflowAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: "Manager executions failed or timed out. Runbook: docs/runbooks/failed-workflows.md"
+      Metrics:
+        - Id: failed
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/States
+              MetricName: ExecutionsFailed
+              Dimensions: [{Name: StateMachineArn, Value: !Ref Manager}]
+            Period: 300
+            Stat: Sum
+        - Id: timedout
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/States
+              MetricName: ExecutionsTimedOut
+              Dimensions: [{Name: StateMachineArn, Value: !Ref Manager}]
+            Period: 300
+            Stat: Sum
+        - Id: total
+          Expression: "FILL(failed, 0) + FILL(timedout, 0)"
+          ReturnData: true
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  LongJobsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: "Jobs (and throwaway containers) running too long. Runbook: docs/runbooks/long-running-jobs.md"
+      Namespace: AWS/States
+      MetricName: ExecutionTime
+      Dimensions: [{Name: StateMachineArn, Value: !Ref Manager}]
+      ExtendedStatistic: p95
+      Period: 900
+      EvaluationPeriods: 1
+      Threshold: 300000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  SlowRepliesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: "The dispatcher is slow to answer. Runbook: docs/runbooks/slow-replies.md"
+      Namespace: AWS/Lambda
+      MetricName: Duration
+      Dimensions: [{Name: FunctionName, Value: !Ref DispatcherFunction}]
+      ExtendedStatistic: p95
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 5000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  DangerVerdictMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref FinishLogs
+      FilterPattern: '{ $.metric = "verdict" && $.verdict = "DANGER" }'
+      MetricTransformations:
+        - MetricNamespace: RedFlagged
+          MetricName: !Sub "DangerVerdicts-${Stage}"
+          MetricValue: "1"
+          DefaultValue: 0
+
+  DangerSpikeAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: "A jump in Danger verdicts (new scam wave, or a broken rule). Runbook: docs/runbooks/danger-spike.md"
+      Namespace: RedFlagged
+      MetricName: !Sub "DangerVerdicts-${Stage}"
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: !Ref DangerSpikePerHour
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+Outputs:
+  WebhookUrl:
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/telegram/webhook"
+  ApiUrl:
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/v1"
+  CallsWebSocketUrl:
+    Value: !Sub "wss://${CallsApi}.execute-api.${AWS::Region}.amazonaws.com/calls"
+  StateMachineArn:
+    Value: !Ref Manager
+  MemoryTableName:
+    Value: !Ref MemoryTable
+  PhotoIndexBucketName:
+    Value: !Ref PhotoIndexBucket
+  ModelsBucketName:
+    Value: !Ref ModelsBucket

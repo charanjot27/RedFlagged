@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Red Flagged - call mode</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>🚩 Red Flagged: call mode</h1>
+
+  <section id="consent" aria-labelledby="consent-title">
+    <h2 id="consent-title">Before you start / शुरू करने से पहले</h2>
+    <div class="card">
+      <p>Put the call on <strong>speaker</strong> and keep this page open on a second phone or computer.
+        We turn speech into text to spot scam patterns. <strong>We never record or keep the audio.</strong>
+        The text of the last 30 seconds is kept only while the call is on.</p>
+      <p lang="hi">कॉल को <strong>स्पीकर</strong> पर रखें और यह पेज दूसरे फ़ोन या कंप्यूटर पर खुला रखें। हम बातचीत को
+        टेक्स्ट में बदलकर धोखे के संकेत पहचानते हैं। <strong>हम आवाज़ कभी रिकॉर्ड या सेव नहीं करते।</strong></p>
+      <p><strong>Tell the other person that the call is being transcribed.</strong><br>
+        <span lang="hi"><strong>सामने वाले व्यक्ति को बताएं कि कॉल को टेक्स्ट में बदला जा रहा है।</strong></span></p>
+    </div>
+    <label for="language">Language of the call / कॉल की भाषा</label>
+    <select id="language">
+      <option value="hi">हिन्दी (Hindi)</option>
+      <option value="en">English</option>
+      <option value="hinglish">Hinglish</option>
+      <option value="pa">ਪੰਜਾਬੀ (Punjabi: transcribed as Hindi)</option>
+    </select>
+    <label><input type="checkbox" id="agree"> I agree, and I have told the other person. /
+      मैं सहमत हूँ, और मैंने सामने वाले को बता दिया है।</label>
+    <button id="start" disabled>Start listening / सुनना शुरू करें</button>
+  </section>
+
+  <section id="live" hidden aria-live="assertive">
+    <div id="banner" class="banner ok" role="status">Listening… / सुन रहे हैं…</div>
+    <div class="row">
+      <button id="stop" class="secondary">Stop / बंद करें</button>
+    </div>
+    <h2>What we heard (not saved)</h2>
+    <div id="transcript" class="transcript" aria-live="off"></div>
+    <p id="mode" class="muted"></p>
+  </section>
+
+  <p id="error" class="banner watch" role="alert" hidden></p>
+</main>
+<script src="config.js"></script>
+<script src="eventstream.js"></script>
+<script src="call.js"></script>
+</body>
+</html>

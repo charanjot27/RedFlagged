@@ -158,3 +158,22 @@ class InMemoryStore:
         with self._lock:
             found = self._get(f"APIKEY#{key_hash}|CLIENT")
             return dict(found) if found else None
+
+    # -- live calls / feedback ------------------------------------------------------------
+
+    def get_call_state(self, connection_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            found = self._get(f"CALL#{connection_id}|STATE")
+            return dict(found) if found else None
+
+    def save_call_state(self, connection_id: str, state: dict[str, Any], ttl_seconds: int) -> None:
+        with self._lock:
+            self._put(f"CALL#{connection_id}|STATE", dict(state), ttl_seconds)
+
+    def delete_call_state(self, connection_id: str) -> None:
+        with self._lock:
+            self._items.pop(f"CALL#{connection_id}|STATE", None)
+
+    def save_feedback(self, job_id: str, feedback: dict[str, Any], ttl_seconds: int) -> None:
+        with self._lock:
+            self._put(f"JOB#{job_id}|FEEDBACK#{int(self._clock() * 1000)}", dict(feedback), ttl_seconds)

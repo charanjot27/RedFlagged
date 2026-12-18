@@ -1,0 +1,6 @@
+{
+  "name": "harmless-sample-reads-token",
+  "version": "1.0.0",
+  "description": "Harmless test sample: its install hook reads the fake npm token in HOME and prints only its length.",
+  "scripts": {"postinstall": "node read-token.js"}
+}

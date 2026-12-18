@@ -40,6 +40,9 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: android-actions/setup-android@v3
+        with:
+          # the action's default asks for the old "tools" package, which Google no longer ships
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"

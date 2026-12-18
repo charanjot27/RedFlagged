@@ -18,7 +18,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Until an AWS account is connected (repository variable AWS_DEPLOY_ROLE_ARN, see
+  # docs/aws-setup.md), say so instead of failing on every push.
+  aws-not-configured:
+    if: vars.AWS_DEPLOY_ROLE_ARN == ''
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::notice title=Deploy skipped::No AWS account is connected yet. Set the repository variable AWS_DEPLOY_ROLE_ARN (docs/aws-setup.md) to deploy."
+
   staging:
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
     runs-on: ubuntu-latest
     environment: staging
     outputs:

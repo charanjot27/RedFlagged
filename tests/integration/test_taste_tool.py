@@ -56,3 +56,25 @@ def test_npm_install_hook_reading_token_is_caught(tmp_path):
     result = check.run(Item(kind=ItemKind.TOOL, blob_key="incoming/tool", filename="pkg.zip"))
     assert result.artifacts["tool_type"] == "npm"
     assert any(e.strength is Strength.PROOF and "npm token" in e.reason for e in result.evidence)
+
+
+def _zip_dir(folder: Path) -> bytes:
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for path in folder.iterdir():
+            zf.write(path, f"package/{path.name}")
+    return buf.getvalue()
+
+
+def test_python_install_script_reading_aws_key_is_caught(tmp_path):
+    pytest.importorskip("setuptools")
+    blobs = LocalBlobStore(tmp_path / "blobs")
+    blobs.put("incoming/tool", _zip_dir(SAMPLES / "py_setup_reads_aws"))
+    check = ToolCheck(LocalSandboxRunner(blobs), blobs, timeout_seconds=90)
+    result = check.run(Item(kind=ItemKind.TOOL, blob_key="incoming/tool", filename="pkg.zip"))
+    assert result.completed, result.error
+    assert result.artifacts["tool_type"] == "python-package"
+    assert any(e.strength is Strength.PROOF and "AWS" in e.reason for e in result.evidence)

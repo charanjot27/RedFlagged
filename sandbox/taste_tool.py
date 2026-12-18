@@ -93,7 +93,9 @@ def make_baits(home: Path, project: Path) -> dict[str, dict[str, Any]]:
         ),
         "ssh_key": (
             home / ".ssh/id_ed25519",
-            f"-----BEGIN OPENSSH PRIVATE KEY-----\n{ssh_body}\n-----END OPENSSH PRIVATE KEY-----\n",
+            # Fake bait: the body is random bytes made for this run only.
+            f"-----BEGIN OPENSSH PRIVATE KEY-----\n{ssh_body}\n"  # gitleaks:allow
+            "-----END OPENSSH PRIVATE KEY-----\n",
             [ssh_body.splitlines()[0]],
         ),
         "gh_token": (
@@ -423,9 +425,8 @@ def parse_strace(
             if proxy is not None and (address, port) == proxy:
                 address = "egress-proxy"
             connects.append({"family": m.group(2), "port": port, "address": address, "after_bait": seen_bait})
-        elif m := _EXEC_RE.match(line):
-            if len(execs) < 50:
-                execs.append(f"{m.group(2)} {m.group(3)[:200]}")
+        elif (m := _EXEC_RE.match(line)) and len(execs) < 50:
+            execs.append(f"{m.group(2)} {m.group(3)[:200]}")
         if " sendto(" in line or " sendmsg(" in line:
             for name, bait in baits.items():
                 if any(v[:24] in line for v in bait["values"]):

@@ -12,12 +12,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # strace watches AI tools; node/npm run JavaScript packages and MCP servers; ffmpeg makes MP4s.
 # Security updates first: the base image is not rebuilt every time Ubuntu publishes fixes.
+# Python packages in /usr/local come from pip, not apt, so pip may manage them here.
 RUN apt-get update \
  && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends strace ffmpeg nodejs npm ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
- && pip install --no-cache-dir --upgrade playwright==1.63.0 \
-      certifi filelock msgpack setuptools urllib3 virtualenv
+ && PIP_BREAK_SYSTEM_PACKAGES=1 pip install --no-cache-dir --upgrade playwright==1.63.0 filelock \
+ && PIP_BREAK_SYSTEM_PACKAGES=1 pip uninstall -y virtualenv \
+ && rm -rf /root/.cache
 
 WORKDIR /sandbox
 COPY --chown=root:root sandbox /sandbox

@@ -69,7 +69,33 @@ Put `web/` on S3 + CloudFront (HTTPS is required for the microphone). Edit `web/
 REDFLAGGED_MODE=aws TABLE_NAME=<MemoryTableName output> redflagged add-api-key "Acme Ltd"
 ```
 
-## 8. Before launch
+## 8. Automatic deploys from GitHub (optional)
+
+Until this is set up, the `deploy` workflow skips itself with a notice instead of failing.
+
+1. In each AWS account, add GitHub as an identity provider: IAM → Identity providers → Add
+   provider → OpenID Connect, URL `https://token.actions.githubusercontent.com`, audience
+   `sts.amazonaws.com`.
+2. Create a role that trusts it, limited to this repository, for example the condition
+   `token.actions.githubusercontent.com:sub` = `repo:<owner>/<repo>:environment:staging`
+   (and `...:environment:production` for the production role). Give it permission to deploy the
+   stack (CloudFormation, S3 for SAM artifacts, ECR push, IAM pass-role for the stack's roles).
+3. In the GitHub repository: Settings → Secrets and variables → Actions → Variables, add:
+
+| Variable | Value |
+|---|---|
+| `AWS_DEPLOY_ROLE_ARN` | the staging role ARN (setting this turns deploys on) |
+| `AWS_PRODUCTION_DEPLOY_ROLE_ARN` | the production role ARN |
+| `ECR_REGISTRY` | `<account>.dkr.ecr.ap-south-1.amazonaws.com` |
+| `STAGING_PARAMETERS` | the other stack parameters, e.g. `TelegramSecretArn=... AlarmEmail=...` |
+| `PRODUCTION_PARAMETERS` | the same for production |
+
+4. Settings → Environments → `production` → Required reviewers: add yourself, so production
+   deploys wait for your approval.
+
+No AWS keys are stored in GitHub: the workflow gets short-lived credentials each run.
+
+## 9. Before launch
 
 Run the sample set on staging, practise a DynamoDB point-in-time restore, book an outside
 security test, and read the AWS Acceptable Use Policy (ask AWS in writing before handling real malware).

@@ -13,13 +13,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # strace watches AI tools; node/npm run JavaScript packages and MCP servers; ffmpeg makes MP4s.
 # Security updates first: the base image is not rebuilt every time Ubuntu publishes fixes.
 # Python packages in /usr/local come from pip, not apt, so pip may manage them here.
+# pip is removed at the end: it carries its own old copies of certifi/urllib3/msgpack, and the
+# sandbox builds suspicious Python packages with pyproject-hooks instead (build_python.py).
 RUN apt-get update \
  && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends strace ffmpeg nodejs npm ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
- && PIP_BREAK_SYSTEM_PACKAGES=1 pip install --no-cache-dir --upgrade playwright==1.63.0 filelock \
-      certifi msgpack setuptools urllib3 \
+ && PIP_BREAK_SYSTEM_PACKAGES=1 pip install --no-cache-dir --upgrade playwright==1.63.0 \
+      pyproject-hooks setuptools filelock certifi msgpack urllib3 \
  && PIP_BREAK_SYSTEM_PACKAGES=1 pip uninstall -y virtualenv \
+ && PIP_BREAK_SYSTEM_PACKAGES=1 python -m pip uninstall -y pip \
  && rm -rf /root/.cache
 
 WORKDIR /sandbox

@@ -170,19 +170,8 @@ def plan_commands(tool_dir: Path, project: Path, target: Path) -> tuple[str, lis
     if (tool_dir / "setup.py").is_file() or (tool_dir / "pyproject.toml").is_file():
         steps = [
             {
-                "argv": [
-                    py,
-                    "-m",
-                    "pip",
-                    "install",
-                    "--no-deps",
-                    "--no-index",
-                    "--no-build-isolation",
-                    "--disable-pip-version-check",
-                    "--target",
-                    str(target),
-                    ".",
-                ],
+                # Runs the package's own build code, as an installer would (no pip needed).
+                "argv": [py, str(Path(__file__).resolve().parent / "build_python.py"), ".", str(target)],
                 "cwd": tool_dir,
                 "mcp": False,
             }

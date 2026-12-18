@@ -125,7 +125,7 @@ class ReplyService:
     explainer: Explainer | None = None
     speaker: Speaker | None = None
 
-    def compose(self, outcome: Outcome, language: str | None) -> Reply:
+    def compose(self, outcome: Outcome, language: str | None, speak: bool = True) -> Reply:
         lang = wording.lang(language)
         news = outcome.is_news
         # A trusted fact-check saying "false" is one STRONG signal. The verdict stays with the rules;

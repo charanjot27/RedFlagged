@@ -49,3 +49,17 @@ def test_local_call_mode_end_to_end(server):
 
 def test_api_needs_key(server):
     assert request(server, "POST", "/v1/checks", {"type": "text", "text": "hi"})[0] == 401
+
+
+def test_logged_paths_never_contain_phone_numbers():
+    from redflagged.entrypoints.local_server import redact_path
+
+    assert redact_path("/v1/numbers/919876543210/report") == "/v1/numbers/<number>/report"
+    assert redact_path("/v1/numbers/+919876543210?x=1") == "/v1/numbers/<number>"
+    assert redact_path("/v1/checks/job_ab12") == "/v1/checks/job_ab12"
+
+
+def test_job_ids_with_digits_are_kept():
+    from redflagged.entrypoints.local_server import redact_path
+
+    assert redact_path("/v1/checks/job_8182f506ac4b486592a6") == "/v1/checks/job_8182f506ac4b486592a6"

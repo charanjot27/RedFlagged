@@ -71,6 +71,7 @@ class NumberReports(Protocol):
 
 class ApiKeys(Protocol):
     def lookup(self, key_hash: str) -> dict[str, Any] | None: ...
+    def add_api_key(self, key_hash: str, client: dict[str, Any]) -> None: ...
 
 
 class CallStates(Protocol):

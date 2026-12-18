@@ -13,6 +13,7 @@ import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl
 
 from redflagged.bootstrap import App
 from redflagged.entrypoints import api, call_socket
@@ -25,8 +26,19 @@ _ROUTES = [
     ("GET", re.compile(r"^/v1/checks/(?P<id>[A-Za-z0-9_\-]+)$"), "GET /v1/checks/{id}"),
     ("POST", re.compile(r"^/v1/checks/(?P<id>[A-Za-z0-9_\-]+)/feedback$"), "POST /v1/checks/{id}/feedback"),
     ("POST", re.compile(r"^/v1/calls/session$"), "POST /v1/calls/session"),
+    ("POST", re.compile(r"^/v1/devices$"), "POST /v1/devices"),
+    ("GET", re.compile(r"^/v1/numbers/(?P<number>[0-9+]+)$"), "GET /v1/numbers/{number}"),
+    ("POST", re.compile(r"^/v1/numbers/(?P<number>[0-9+]+)/report$"), "POST /v1/numbers/{number}/report"),
 ]
 MAX_BODY = api.MAX_BODY_BYTES
+
+
+_LONG_NUMBER = re.compile(r"(?<=/)\+?\d{6,}(?=/|$)")
+
+
+def redact_path(path: str) -> str:
+    """The path without its query string and without phone numbers (never log them)."""
+    return _LONG_NUMBER.sub("<number>", path.split("?", 1)[0])
 
 
 def make_handler(app: App, web_root: Path = WEB_ROOT) -> type[BaseHTTPRequestHandler]:
@@ -34,7 +46,7 @@ def make_handler(app: App, web_root: Path = WEB_ROOT) -> type[BaseHTTPRequestHan
         server_version = "RedFlagged"
 
         def log_message(self, fmt: str, *args: Any) -> None:  # keep URLs and bodies out of logs
-            log.info("%s %s", self.command, self.path.split("?", 1)[0])
+            log.info("%s %s", self.command, redact_path(self.path))
 
         def _send(self, status: int, body: bytes, headers: dict[str, str]) -> None:
             self.send_response(status)
@@ -54,8 +66,10 @@ def make_handler(app: App, web_root: Path = WEB_ROOT) -> type[BaseHTTPRequestHan
                         self._send(413, b'{"error":"body too large"}', {"Content-Type": "application/json"})
                         return True
                     raw = self.rfile.read(length) if length else b""
+                    query = dict(parse_qsl(self.path.split("?", 1)[1])) if "?" in self.path else {}
                     event = {
                         "routeKey": route,
+                        "queryStringParameters": query,
                         "pathParameters": match.groupdict(),
                         "headers": {k.lower(): v for k, v in self.headers.items()},
                         "body": base64.b64encode(raw).decode(),

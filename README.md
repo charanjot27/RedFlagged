@@ -83,6 +83,9 @@ Local data (memory, blobs, evidence videos) goes in `.redflagged/`; set `LOCAL_D
 If your network only reaches the internet through a proxy, set `RF_PROXY=http://host:port` so the
 throwaway browser can open links.
 
+Android app (keyboard with a 🚩 key, Share → Red Flagged, "Check with Red Flagged" in the copy
+menu, and unknown-caller warnings): see [mobile/android/README.md](mobile/android/README.md).
+
 Testing and data tools (see [docs/testing.md](docs/testing.md)):
 
 ```bash

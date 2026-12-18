@@ -13,3 +13,11 @@ dist/
 .env
 samconfig.toml
 node_modules/
+# Android
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+mobile/android/.kotlin/
+*.keystore
+*.jks

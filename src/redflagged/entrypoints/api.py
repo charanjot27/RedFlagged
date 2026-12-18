@@ -4,6 +4,9 @@ POST /v1/checks                  send an item           (X-Api-Key)
 GET  /v1/checks/{id}             read the result         (X-Api-Key, only the client that asked)
 POST /v1/checks/{id}/feedback    "this was wrong"        (X-Api-Key; human review, never training)
 POST /v1/calls/session           live call permission    (rate limited per address)
+POST /v1/devices                 phone app sign-up: returns a device key (rate limited per address)
+GET  /v1/numbers/{number}        how many people reported a caller (X-Api-Key)
+POST /v1/numbers/{number}/report report a scam caller, once per device (X-Api-Key)
 """
 
 from __future__ import annotations
@@ -19,9 +22,17 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from redflagged.application.check_item import ChatRef
+from redflagged.application.reply import Outcome
 from redflagged.bootstrap import App, app_from_env
-from redflagged.domain.fingerprint import file_fingerprint, link_fingerprint, text_fingerprint
+from redflagged.domain.fingerprint import (
+    file_fingerprint,
+    keyed_hash,
+    link_fingerprint,
+    number_fingerprint,
+    text_fingerprint,
+)
 from redflagged.domain.items import Item, ItemKind
+from redflagged.domain.retention import NUMBER_REPORT_TTL
 from redflagged.entrypoints import call_session
 from redflagged.entrypoints.http import body_bytes, header, response
 
@@ -32,6 +43,9 @@ MAX_BODY_BYTES = 28 * 1024 * 1024  # 20 MB file after base64
 MAX_TEXT_CHARS = 8000
 FEEDBACK_TTL = 90 * 86400
 CALL_SESSIONS_PER_HOUR = 10
+DEVICES_PER_HOUR = 5
+#: Reports needed before the app warns about a number. Reports alone never block anyone.
+NUMBER_WARN_REPORTS = 3
 
 
 def hash_api_key(key: str) -> str:
@@ -58,7 +72,17 @@ def _client(event: Mapping[str, Any], app: App) -> dict[str, Any]:
         raise ApiError(401, "invalid API key")
     if not app.store.allow(f"api:{client['client_id']}", app.settings.api_checks_per_minute, 60):
         raise ApiError(429, "rate limit reached")
+    if client.get("kind") == "device" and not app.store.allow(
+        f"device:{client['client_id']}", app.settings.checks_per_hour * 3, 3600
+    ):
+        # Phone apps also look up callers, so they get a little more than a Telegram user.
+        raise ApiError(429, "rate limit reached")
     return client
+
+
+def _source_key(event: Mapping[str, Any], app: App) -> str:
+    source = str(((event.get("requestContext") or {}).get("http") or {}).get("sourceIp") or "unknown")
+    return hashlib.sha256(app.fingerprint_key + source.encode()).hexdigest()[:32]
 
 
 def _json(event: Mapping[str, Any]) -> dict[str, Any]:
@@ -146,6 +170,13 @@ def get_check(event: Mapping[str, Any], app: App, job_id: str) -> dict[str, Any]
     if result is None:
         raise ApiError(404, "not found")
     result["media"] = _media_links(app, result.get("outcome"))
+    outcome = result.get("outcome")
+    if isinstance(outcome, Mapping):
+        language = str((event.get("queryStringParameters") or {}).get("language") or "en")
+        # The same simple-words answer the bot sends, so apps never write their own verdict text.
+        result["reply"] = app.service.reply.compose(
+            Outcome.from_dict(dict(outcome)), language, speak=False
+        ).text
     return response(200, result)
 
 
@@ -189,9 +220,7 @@ def post_feedback(event: Mapping[str, Any], app: App, job_id: str) -> dict[str, 
 def post_call_session(
     event: Mapping[str, Any], app: App, credentials: Callable[[], Any] | None
 ) -> dict[str, Any]:
-    source = str(((event.get("requestContext") or {}).get("http") or {}).get("sourceIp") or "unknown")
-    source_key = hashlib.sha256(app.fingerprint_key + source.encode()).hexdigest()[:32]
-    if not app.store.allow(f"call-session:{source_key}", CALL_SESSIONS_PER_HOUR, 3600):
+    if not app.store.allow(f"call-session:{_source_key(event, app)}", CALL_SESSIONS_PER_HOUR, 3600):
         raise ApiError(429, "too many call sessions")
     data = _json(event)
     language = str(data.get("language") or "en")
@@ -200,6 +229,41 @@ def post_call_session(
     if credentials is not None:
         payload["transcribe_url"] = call_session.transcribe_url(credentials(), app.settings.region, language)
     return response(200, payload)
+
+
+def post_device(event: Mapping[str, Any], app: App) -> dict[str, Any]:
+    """Phone app sign-up. No personal details: the key only links a device to its own checks."""
+    if not app.store.allow(f"devices:{_source_key(event, app)}", DEVICES_PER_HOUR, 3600):
+        raise ApiError(429, "too many sign-ups from this address")
+    key = new_api_key()
+    client_id = "dev_" + uuid.uuid4().hex[:16]
+    app.store.add_api_key(hash_api_key(key), {"client_id": client_id, "name": "device", "kind": "device"})
+    return response(201, {"api_key": key, "client_id": client_id})
+
+
+def _number(raw: str) -> str:
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    if not 8 <= len(digits) <= 15:
+        raise ApiError(400, "number must have 8 to 15 digits")
+    return digits
+
+
+def get_number(event: Mapping[str, Any], app: App, raw: str) -> dict[str, Any]:
+    _client(event, app)
+    count = app.store.count(number_fingerprint(app.fingerprint_key, _number(raw)))
+    # Never "safe": no reports only means nobody has reported it to us yet.
+    status = "REPORTED" if count >= NUMBER_WARN_REPORTS else "NO_WARNING"
+    return response(200, {"status": status, "reports": count, "warn_at": NUMBER_WARN_REPORTS})
+
+
+def post_number_report(event: Mapping[str, Any], app: App, raw: str) -> dict[str, Any]:
+    client = _client(event, app)
+    reporter = keyed_hash(app.fingerprint_key, f"reporter:{client['client_id']}")
+    count = app.store.report(
+        number_fingerprint(app.fingerprint_key, _number(raw)), reporter, NUMBER_REPORT_TTL
+    )
+    log.info("number reported client=%s", client["client_id"])  # never the number itself
+    return response(202, {"reports": count})
 
 
 def _aws_credentials() -> Any:
@@ -225,6 +289,13 @@ def handle(
             return post_feedback(event, app, job_id)
         if route == "POST /v1/calls/session":
             return post_call_session(event, app, credentials)
+        number = str((event.get("pathParameters") or {}).get("number") or "")
+        if route == "POST /v1/devices":
+            return post_device(event, app)
+        if route == "GET /v1/numbers/{number}":
+            return get_number(event, app, number)
+        if route == "POST /v1/numbers/{number}/report":
+            return post_number_report(event, app, number)
         return response(404, {"error": "not found"})
     except ApiError as exc:
         return response(exc.status, {"error": str(exc)})

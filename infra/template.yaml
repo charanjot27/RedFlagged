@@ -393,6 +393,15 @@ Resources:
         CallSession:
           Type: HttpApi
           Properties: {ApiId: !Ref HttpApi, Path: /v1/calls/session, Method: POST}
+        Devices:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: /v1/devices, Method: POST}
+        NumberLookup:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: "/v1/numbers/{number}", Method: GET}
+        NumberReport:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: "/v1/numbers/{number}/report", Method: POST}
 
   # ---------------------------------------------------------------- manager (Step Functions)
   RunCheckFunction:

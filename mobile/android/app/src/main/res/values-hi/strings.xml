@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagline">हम खोलते हैं, ताकि आपको न खोलना पड़े।</string>
+    <string name="consent_title">शुरू करने से पहले</string>
+    <string name="consent_text">Red Flagged वही मैसेज, लिंक, फ़ोटो, वीडियो, ऐप फ़ाइल और कॉल करने वाले नंबर जाँचता है जो आप उसे भेजते हैं। हम आइटम की पहचान और हमारा जवाब 30 दिन तक रखते हैं। मूल सामग्री 24 घंटे में मिटा दी जाती है। फ़ोन नंबर केवल बदले हुए कोड के रूप में रखे जाते हैं। यह ऐप कॉल की आवाज़ कभी रिकॉर्ड नहीं करता।</string>
+    <string name="agree">मैं सहमत हूँ</string>
+    <string name="setup_title">सुरक्षा चालू करें</string>
+    <string name="step_keyboard">1. Red Flagged कीबोर्ड चालू करें</string>
+    <string name="step_keyboard_help">कोई भी WhatsApp मैसेज या लिंक कॉपी करें, फिर कीबोर्ड पर 🚩 दबाएँ।</string>
+    <string name="step_calls">2. अनजान कॉल पर चेतावनी</string>
+    <string name="step_calls_help">Red Flagged को कॉलर ID और स्पैम ऐप बनाएँ। आपके कॉन्टैक्ट की कॉल कभी नहीं जाँची जातीं।</string>
+    <string name="step_notifications">3. सूचनाएँ चालू करें</string>
+    <string name="step_share">आप WhatsApp में Share → Red Flagged भी दबा सकते हैं, या टेक्स्ट चुनकर → Red Flagged से जाँचें।</string>
+    <string name="open_keyboard_settings">कीबोर्ड सेटिंग खोलें</string>
+    <string name="choose_keyboard">Red Flagged कीबोर्ड पर बदलें</string>
+    <string name="set_default_caller_app">कॉलर ID और स्पैम ऐप बनाएँ</string>
+    <string name="caller_app_set">✓ Red Flagged अनजान कॉल जाँचता है</string>
+    <string name="allow_notifications">सूचनाएँ चालू करें</string>
+    <string name="notifications_allowed">✓ सूचनाएँ चालू हैं</string>
+    <string name="call_mode_title">जब कोई अनजान नंबर कॉल करे</string>
+    <string name="call_mode_ask">मुझसे एक टिक से पूछें</string>
+    <string name="call_mode_always">हमेशा अपने-आप सुरक्षा</string>
+    <string name="call_mode_off">कुछ न करें</string>
+    <string name="language_title">भाषा</string>
+    <string name="server_title">सर्वर का पता</string>
+    <string name="save">सेव करें</string>
+    <string name="saved">सेव हो गया</string>
+    <string name="paste_and_check">कॉपी किया मैसेज जाँचें</string>
+    <string name="checking">जाँच हो रही है… हम इसे खोलकर देख रहे हैं ताकि आपको न खोलना पड़े।</string>
+    <string name="nothing_to_check">पहले कोई मैसेज या लिंक कॉपी करें, फिर दोबारा कोशिश करें।</string>
+    <string name="too_big">यह फ़ाइल बहुत बड़ी है (सीमा 20 MB)। कृपया अभी इसे न खोलें।</string>
+    <string name="not_finished">⚠️ पक्का नहीं। हम समय पर जाँच पूरी नहीं कर सके। अभी भरोसा न करें।</string>
+    <string name="error_prefix">⚠️ पक्का नहीं। हम अभी इसकी जाँच नहीं कर सके। अभी भरोसा न करें।</string>
+    <string name="watch_recording">रिकॉर्डिंग देखें</string>
+    <string name="done">ठीक है</string>
+    <string name="process_text_label">Red Flagged से जाँचें</string>
+    <string name="keyboard_label">Red Flagged कीबोर्ड</string>
+    <string name="kb_check">🚩 कॉपी जाँचें</string>
+    <string name="kb_hint">मैसेज या लिंक कॉपी करें, फिर 🚩 दबाएँ</string>
+    <string name="channel_calls">अनजान कॉल</string>
+    <string name="channel_calls_desc">अनजान नंबर की कॉल के समय चेतावनी</string>
+    <string name="call_ask_title">अनजान नंबर से कॉल</string>
+    <string name="call_ask_text">इस कॉल के लिए Red Flagged चालू करें?</string>
+    <string name="call_ask_action">✓ चालू करें</string>
+    <plurals name="call_reported_title">
+        <item quantity="one">🚩 %1$d व्यक्ति ने इस नंबर की शिकायत की</item>
+        <item quantity="other">🚩 %1$d लोगों ने इस नंबर की शिकायत की</item>
+    </plurals>
+    <string name="call_reported_text">शायद धोखा है। कोई OTP, PIN या पैसे न दें। फ़ोन काटें और उसी नंबर पर कॉल करें जो आपके पास पहले से है।</string>
+    <plurals name="call_few_reports_title">
+        <item quantity="one">⚠️ इस नंबर की %1$d शिकायत</item>
+        <item quantity="other">⚠️ इस नंबर की %1$d शिकायतें</item>
+    </plurals>
+    <string name="call_no_reports_title">अनजान नंबर: अभी कोई शिकायत नहीं</string>
+    <string name="call_generic_text">कोई बैंक, पुलिस या कंपनी कॉल पर OTP या PIN नहीं माँगती। अगर माँगे, तो फ़ोन काट दें।</string>
+    <string name="call_lookup_failed">⚠️ इस नंबर की जाँच नहीं हो सकी। सावधान रहें: कॉल पर कभी OTP या PIN न बताएँ।</string>
+    <string name="call_action_protect">सुरक्षा सुझाव</string>
+    <string name="call_action_report">धोखे की शिकायत</string>
+    <string name="call_reported_thanks">धन्यवाद। अलग-अलग लोगों की शिकायतें दूसरों को सावधान करती हैं।</string>
+    <string name="call_mode_screen_title">इस कॉल में सुरक्षा</string>
+    <string name="call_checklist">• कभी OTP, PIN, CVV या पासवर्ड न बताएँ।\n• पुलिस और बैंक फ़ोन पर गिरफ़्तार नहीं करते, न खाता बंद करते हैं।\n• उनके भेजे ऐप या लिंक न खोलें।\n• किसी "जाँच" के लिए पैसे न भेजें।</string>
+    <string name="call_callback">फ़ोन काटें और उसी नंबर पर कॉल करें जो आपके पास पहले से है।</string>
+    <string name="call_live_title">कॉल के दौरान लाइव चेतावनी</string>
+    <string name="call_live_text">फ़ोन ऐप्स को कॉल सुनने नहीं देते। कॉल को स्पीकर पर रखें और दूसरे फ़ोन या कंप्यूटर पर यह पेज खोलें:</string>
+    <string name="report_this_number">इस नंबर की धोखे की शिकायत करें</string>
+</resources>

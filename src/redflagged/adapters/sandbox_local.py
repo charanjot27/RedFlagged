@@ -42,6 +42,17 @@ GRACE_SECONDS = 30  # video conversion and clean-up after the task's own time li
 DEFAULT_SANDBOX_DIR = Path(__file__).resolve().parents[3] / "sandbox"
 
 
+def default_browsers_path() -> Path | None:
+    """Where ``playwright install`` puts browsers when PLAYWRIGHT_BROWSERS_PATH is not set."""
+    if sys.platform == "darwin":
+        path = Path.home() / "Library" / "Caches" / "ms-playwright"
+    elif sys.platform == "win32":
+        path = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))) / "ms-playwright"
+    else:
+        path = Path(os.environ.get("XDG_CACHE_HOME", str(Path.home() / ".cache"))) / "ms-playwright"
+    return path if path.is_dir() else None
+
+
 class LocalSandboxRunner:
     def __init__(
         self,
@@ -107,6 +118,11 @@ class LocalSandboxRunner:
     def _child_env(self, home: Path) -> dict[str, str]:
         env = {k: os.environ[k] for k in PASS_THROUGH_ENV if k in os.environ}
         env.update({"HOME": str(home), "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1"})
+        browsers = default_browsers_path()
+        if "PLAYWRIGHT_BROWSERS_PATH" not in env and browsers is not None:
+            # The child's home is empty, so Playwright would not find browsers installed under ours.
+            # Only the folder's location is passed, never anything inside our home.
+            env["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers)
         env.update(self.extra_env)
         return env
 

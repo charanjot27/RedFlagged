@@ -13,7 +13,7 @@ test:
 	pytest -q
 
 sandbox-image:
-	docker build -t redflagged-sandbox sandbox
+	docker build -f sandbox/Dockerfile -t redflagged-sandbox .
 
 validate:
 	cfn-lint infra/template.yaml

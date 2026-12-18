@@ -75,3 +75,23 @@ def test_timeout_kills_the_run(runner):
 def test_bad_names_are_refused(runner, kind, job):
     with pytest.raises(ValueError):
         runner.run(task(kind, job=job))
+
+
+def test_child_is_told_where_our_browsers_are(tmp_path, monkeypatch):
+    """Playwright installs browsers under the home folder; the child's home is empty."""
+    browsers = tmp_path / "cache" / "ms-playwright"
+    browsers.mkdir(parents=True)
+    monkeypatch.delenv("PLAYWRIGHT_BROWSERS_PATH", raising=False)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr("sys.platform", "linux")
+    runner = LocalSandboxRunner(LocalBlobStore(tmp_path / "blobs"))
+    env = runner._child_env(tmp_path / "home")
+    assert env["PLAYWRIGHT_BROWSERS_PATH"] == str(browsers)
+    assert env["HOME"] == str(tmp_path / "home")
+    assert "AWS_ACCESS_KEY_ID" not in env
+
+
+def test_explicit_browsers_path_is_kept(tmp_path, monkeypatch):
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", "/opt/browsers")
+    runner = LocalSandboxRunner(LocalBlobStore(tmp_path / "blobs"))
+    assert runner._child_env(tmp_path / "home")["PLAYWRIGHT_BROWSERS_PATH"] == "/opt/browsers"

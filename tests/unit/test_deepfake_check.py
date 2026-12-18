@@ -63,6 +63,7 @@ def test_high_score_is_only_a_clue_by_default(video):
     blobs, item = video
     detector = Detector({"picture": 0.95, "voice": 0.2})
     result = DeepfakeCheck(blobs, detector).run(item)
+    assert result.completed, result.error
     assert [e.strength for e in result.evidence] == [Strength.CLUE]
     assert detector.calls and detector.calls[0][0] >= 1 and detector.calls[0][1]
 
@@ -70,6 +71,7 @@ def test_high_score_is_only_a_clue_by_default(video):
 def test_trusted_detector_gives_strong(video):
     blobs, item = video
     result = DeepfakeCheck(blobs, Detector({"lips": 0.9}), trusted=True).run(item)
+    assert result.completed, result.error
     assert result.evidence[0].strength is Strength.STRONG
 
 

@@ -85,3 +85,11 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
+      - name: Where the flagged packages are (on failure)
+        if: failure()
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.70.0 \
+            image --quiet --severity CRITICAL,HIGH --ignore-unfixed --format json redflagged-sandbox:ci \
+            | jq -r '.Results[] | .Target as $t | (.Vulnerabilities // [])[] | [$t, .PkgName, .InstalledVersion, (.PkgPath // "-")] | @tsv'
+          docker run --rm --entrypoint sh redflagged-sandbox:ci -c \
+            'find / -xdev \( -name "certifi*" -o -name "urllib3*" -o -name "msgpack*" -o -name "setuptools*" \) 2>/dev/null | head -50'

@@ -98,7 +98,7 @@ def is_apk(data: bytes) -> bool:
         return False
 
 
-def read_apk(data: bytes, limits: ApkLimits = ApkLimits()) -> ApkInfo:  # noqa: B008
+def read_apk(data: bytes, limits: ApkLimits = ApkLimits()) -> ApkInfo:
     deadline = time.monotonic() + limits.max_seconds
     if len(data) > limits.max_file_bytes:
         raise ApkError(f"file is larger than {limits.max_file_bytes // (1024 * 1024)} MB")
@@ -269,11 +269,15 @@ def _parse_manifest(data: bytes) -> _Manifest:
                 m.device_admin.append(cname)
             elif perm == _NOTIFICATION_LISTENER:
                 m.notification_listeners.append(cname)
-        elif el.name == "action" and component is not None and component.name == "receiver":
-            if el.attrs.get("name") in _SMS_ACTIONS:
-                cname = component.attrs.get("name", "?")
-                if cname not in m.sms_receivers:
-                    m.sms_receivers.append(cname)
+        elif (
+            el.name == "action"
+            and component is not None
+            and component.name == "receiver"
+            and el.attrs.get("name") in _SMS_ACTIONS
+        ):
+            cname = component.attrs.get("name", "?")
+            if cname not in m.sms_receivers:
+                m.sms_receivers.append(cname)
     if not m.package:
         raise ApkError("manifest has no package name")
     return m

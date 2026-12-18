@@ -11,7 +11,7 @@ readme = "README.md"
 license = { text = "Proprietary" }
 dependencies = [
   "numpy>=1.26",
-  "pillow>=10",
+  "pillow>=13",
 ]
 
 [project.optional-dependencies]

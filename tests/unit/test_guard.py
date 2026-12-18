@@ -11,7 +11,7 @@ from redflagged.guard.session import GuardError, Session, apply, prepare, review
 # Built at runtime so this file never contains a real-looking secret.
 AWS_ID = "AKIA" + "QX7RZ3TEST5ABCDE"
 STRIPE = "sk_" + "live_" + "a1B2c3D4e5F6g7H8i9J0k1L2"
-DB_PASSWORD = "Xk9-q2Lm7_vB4zR8"
+DB_PASSWORD = "Xk9-q2Lm7_vB4zR8"  # gitleaks:allow (made-up test value)
 
 
 @pytest.fixture(autouse=True)

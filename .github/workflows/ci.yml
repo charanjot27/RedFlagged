@@ -79,7 +79,7 @@ jobs:
       - name: Build sandbox image
         run: docker build -t redflagged-sandbox:ci sandbox
       - name: Image scan (trivy)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: redflagged-sandbox:ci
           severity: CRITICAL,HIGH

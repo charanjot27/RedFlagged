@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Red Flagged</string>
+    <string name="tagline">We open it before you do.</string>
+    <string name="consent_title">Before you start</string>
+    <string name="consent_text">Red Flagged checks messages, links, photos, videos, app files and callers that you choose to send it. What we keep: a fingerprint of the item and our answer, for up to 30 days. Originals are deleted within 24 hours. Phone numbers are stored only as scrambled codes. Call audio is never recorded by this app.</string>
+    <string name="agree">I agree</string>
+    <string name="setup_title">Set up protection</string>
+    <string name="step_keyboard">1. Turn on the Red Flagged keyboard</string>
+    <string name="step_keyboard_help">Copy any WhatsApp forward or link, then tap 🚩 on the keyboard.</string>
+    <string name="step_calls">2. Warn me about unknown callers</string>
+    <string name="step_calls_help">Make Red Flagged your caller ID &amp; spam app. Calls from your contacts are never checked.</string>
+    <string name="step_notifications">3. Allow notifications</string>
+    <string name="step_share">You can also tap Share → Red Flagged in WhatsApp, or select text → Check with Red Flagged.</string>
+    <string name="open_keyboard_settings">Open keyboard settings</string>
+    <string name="choose_keyboard">Switch to Red Flagged keyboard</string>
+    <string name="set_default_caller_app">Set as caller ID &amp; spam app</string>
+    <string name="caller_app_set">✓ Red Flagged checks unknown callers</string>
+    <string name="allow_notifications">Allow notifications</string>
+    <string name="notifications_allowed">✓ Notifications allowed</string>
+    <string name="call_mode_title">When an unknown number calls</string>
+    <string name="call_mode_ask">Ask me with a quick tick</string>
+    <string name="call_mode_always">Always protect automatically</string>
+    <string name="call_mode_off">Do nothing</string>
+    <string name="language_title">Language</string>
+    <string name="server_title">Server address</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
+    <string name="paste_and_check">Check a copied message</string>
+    <string name="checking">Checking… we are opening it so you don\'t have to.</string>
+    <string name="nothing_to_check">Copy a message or link first, then try again.</string>
+    <string name="too_big">This file is too big to check (limit 20 MB). Please don\'t open it yet.</string>
+    <string name="not_finished">⚠️ NOT SURE. We could not finish the check in time. Please don\'t trust it yet.</string>
+    <string name="error_prefix">⚠️ NOT SURE. We could not check this right now. Please don\'t trust it yet.</string>
+    <string name="watch_recording">Watch the recording</string>
+    <string name="done">Done</string>
+    <string name="process_text_label">Check with Red Flagged</string>
+    <string name="keyboard_label">Red Flagged keyboard</string>
+    <string name="kb_check">🚩 Check copied</string>
+    <string name="kb_hint">Copy a forward or link, then tap 🚩</string>
+    <string name="channel_calls">Unknown callers</string>
+    <string name="channel_calls_desc">Warnings while an unknown number is calling</string>
+    <string name="call_ask_title">Unknown number calling</string>
+    <string name="call_ask_text">Turn on Red Flagged for this call?</string>
+    <string name="call_ask_action">✓ Turn on</string>
+    <plurals name="call_reported_title">
+        <item quantity="one">🚩 %1$d person reported this number</item>
+        <item quantity="other">🚩 %1$d people reported this number</item>
+    </plurals>
+    <string name="call_reported_text">Likely a scam. Do not share any OTP, PIN or money. Hang up and call back on the number you already have.</string>
+    <plurals name="call_few_reports_title">
+        <item quantity="one">⚠️ %1$d report about this number</item>
+        <item quantity="other">⚠️ %1$d reports about this number</item>
+    </plurals>
+    <string name="call_no_reports_title">Unknown number: no reports yet</string>
+    <string name="call_generic_text">No bank, police or company will ask for your OTP or PIN on a call. If they do, hang up.</string>
+    <string name="call_lookup_failed">⚠️ Could not check this number. Be careful: never share an OTP or PIN on a call.</string>
+    <string name="call_action_protect">Protection tips</string>
+    <string name="call_action_report">Report scam</string>
+    <string name="call_reported_thanks">Thank you. Reports from different people warn others.</string>
+    <string name="call_mode_screen_title">Protect this call</string>
+    <string name="call_checklist">• Never share an OTP, PIN, CVV or password.\n• Police and banks do not arrest or block accounts over a phone call.\n• Do not install apps or open links they send.\n• Do not send money to "verify" anything.</string>
+    <string name="call_callback">Hang up and call back on the number you already have.</string>
+    <string name="call_live_title">Live warnings during the call</string>
+    <string name="call_live_text">Phones do not let apps listen to calls. Put the call on speaker and open this page on a second phone or computer to get live warnings:</string>
+    <string name="report_this_number">Report this number as a scam</string>
+</resources>

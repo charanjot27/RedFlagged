@@ -32,7 +32,7 @@ and outbound 80/443 only. Note the subnet ids and security group id.
 
 ```bash
 aws ecr create-repository --repository-name redflagged-sandbox --image-scanning-configuration scanOnPush=true
-docker build -t redflagged-sandbox sandbox
+docker build -f sandbox/Dockerfile -t redflagged-sandbox .
 docker tag redflagged-sandbox <account>.dkr.ecr.ap-south-1.amazonaws.com/redflagged-sandbox:v1
 docker push <account>.dkr.ecr.ap-south-1.amazonaws.com/redflagged-sandbox:v1
 ```

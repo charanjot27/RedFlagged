@@ -1,0 +1,7 @@
+# Used for `docker build -f sandbox/Dockerfile .`: send only what the image needs.
+*
+!sandbox/
+!src/redflagged/
+**/__pycache__
+**/*.pyc
+sandbox/README.md

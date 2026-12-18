@@ -40,7 +40,7 @@ jobs:
         run: |
           aws ecr get-login-password | docker login --username AWS --password-stdin "${{ vars.ECR_REGISTRY }}"
           IMAGE="${{ vars.ECR_REGISTRY }}/redflagged-sandbox:${{ github.sha }}"
-          docker build -t "$IMAGE" sandbox && docker push "$IMAGE"
+          docker build -f sandbox/Dockerfile -t "$IMAGE" . && docker push "$IMAGE"
           echo "uri=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE")" >> "$GITHUB_OUTPUT"
       - name: Deploy
         run: |

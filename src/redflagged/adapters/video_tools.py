@@ -29,7 +29,10 @@ def _run(args: list[str], timeout: float) -> None:
 
 
 def extract_frames(video: bytes, count: int = 8, max_seconds: float = 60, timeout: float = 60) -> list[bytes]:
-    """Up to ``count`` JPEG frames spread over the first ``max_seconds`` of the video."""
+    """Up to ``count`` PNG frames spread over the first ``max_seconds`` of the video.
+
+    PNG in RGB avoids the colour-range rules that newer ffmpeg versions enforce for JPEG output.
+    """
     ffmpeg = _ffmpeg()
     with tempfile.TemporaryDirectory(prefix="rf-video-") as tmp:
         src = Path(tmp) / "input.bin"
@@ -47,16 +50,14 @@ def extract_frames(video: bytes, count: int = 8, max_seconds: float = 60, timeou
                 "-i",
                 str(src),
                 "-vf",
-                f"fps={fps:.4f},scale='min(1280,iw)':-2",
+                f"fps={fps:.4f},scale='min(1280,iw)':-2,format=rgb24",
                 "-frames:v",
                 str(count),
-                "-q:v",
-                "3",
-                str(Path(tmp) / "frame-%03d.jpg"),
+                str(Path(tmp) / "frame-%03d.png"),
             ],
             timeout,
         )
-        frames = sorted(Path(tmp).glob("frame-*.jpg"))
+        frames = sorted(Path(tmp).glob("frame-*.png"))
         if not frames:  # very short clip: take the first frame
             _run(
                 [
@@ -68,11 +69,13 @@ def extract_frames(video: bytes, count: int = 8, max_seconds: float = 60, timeou
                     str(src),
                     "-frames:v",
                     "1",
-                    str(Path(tmp) / "frame-001.jpg"),
+                    "-pix_fmt",
+                    "rgb24",
+                    str(Path(tmp) / "frame-001.png"),
                 ],
                 timeout,
             )
-            frames = sorted(Path(tmp).glob("frame-*.jpg"))
+            frames = sorted(Path(tmp).glob("frame-*.png"))
         return [f.read_bytes() for f in frames[:count]]
 
 

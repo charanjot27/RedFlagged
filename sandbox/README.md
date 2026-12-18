@@ -51,5 +51,5 @@ python sandbox/taste_link.py --task task.json --out /tmp/out
 only; production tasks never set it.
 
 ```bash
-docker build -t redflagged-sandbox sandbox/
+docker build -f sandbox/Dockerfile -t redflagged-sandbox .
 ```

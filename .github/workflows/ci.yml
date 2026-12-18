@@ -77,7 +77,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build sandbox image
-        run: docker build -t redflagged-sandbox:ci sandbox
+        run: docker build -f sandbox/Dockerfile -t redflagged-sandbox:ci .
       - name: Image scan (trivy)
         uses: aquasecurity/trivy-action@v0.36.0
         with:

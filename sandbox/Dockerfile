@@ -18,6 +18,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends strace ffmpeg nodejs npm ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
  && PIP_BREAK_SYSTEM_PACKAGES=1 pip install --no-cache-dir --upgrade playwright==1.63.0 filelock \
+      certifi msgpack setuptools urllib3 \
  && PIP_BREAK_SYSTEM_PACKAGES=1 pip uninstall -y virtualenv \
  && rm -rf /root/.cache
 

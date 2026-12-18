@@ -11,11 +11,12 @@ import logging
 import time
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
+from redflagged.application import wording
 from redflagged.application.ports import BlobStore, Messenger, Store, Workflow
 from redflagged.application.reply import Outcome, ReplyService
-from redflagged.domain.evidence import CheckResult
+from redflagged.domain.evidence import CheckResult, Strength
 from redflagged.domain.items import CheckName, Item, ItemKind, checks_for, item_from_dict, item_to_dict
 from redflagged.domain.retention import JOB_TTL, is_still_valid, result_ttl
 from redflagged.domain.verdict import RULES_VERSION, Verdict, decide, deciding_evidence
@@ -50,7 +51,7 @@ class ChatRef:
 
     @classmethod
     def decode(cls, raw: str) -> ChatRef:
-        channel, address, language = (raw.split("|") + ["", "", "en"])[:3]
+        channel, address, language = [*raw.split("|"), "", "", "en"][:3]
         return cls(channel=channel, address=address, language=language or "en")
 
 
@@ -78,6 +79,7 @@ class CheckItemService:
             return Submission(job_id=outcome.job_id, outcome=outcome, cached=True)
 
         job_id = self.new_id()
+        item = replace(item, extra={**item.extra, "job_id": job_id})
         running = self.store.claim(fingerprint, job_id, CLAIM_TTL)
         if running is not None:
             if chat is not None:
@@ -124,6 +126,14 @@ class CheckItemService:
             self.store.save_evidence(job_id, r.to_dict(job_id), JOB_TTL)
 
         verdict = decide(results)
+        news_check = CheckName.NEWS.value
+        is_news = (
+            item.kind is ItemKind.TEXT
+            and news_check in {r.check for r in results}
+            and not any(
+                e.strength is not Strength.CLUE for r in results if r.check != news_check for e in r.evidence
+            )
+        )
         video_key = next((r.video_key for r in results if r.video_key), None)
         artifacts: dict[str, str] = {}
         for r in results:
@@ -136,8 +146,10 @@ class CheckItemService:
             rules_version=RULES_VERSION,
             model_version=self.model_version,
             checked_at=self.clock(),
-            is_news=CheckName.NEWS.value in {r.check for r in results} and item.kind is ItemKind.TEXT
-            and not any(r.evidence for r in results if r.check != CheckName.NEWS.value),
+            is_news=is_news,
+            fact_checked_false=any(
+                e.strength is Strength.STRONG for r in results if r.check == news_check for e in r.evidence
+            ),
             failed_checks=tuple(r.check for r in results if not r.completed),
             video_key=video_key,
             artifacts=artifacts,
@@ -185,10 +197,10 @@ class CheckItemService:
         self.messenger.send_text(chat.address, reply.text)
         if reply.video_key and self.blobs is not None:
             try:
-                from redflagged.application import wording
-
                 self.messenger.send_video(
-                    chat.address, self.blobs.get(reply.video_key), wording.message("video_caption", chat.language)
+                    chat.address,
+                    self.blobs.get(reply.video_key),
+                    wording.message("video_caption", chat.language),
                 )
             except Exception:
                 log.exception("could not send evidence video")

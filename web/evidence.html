@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Red Flagged - evidence</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>🚩 Red Flagged: what we found</h1>
+  <form id="lookup" class="card">
+    <label for="job">Check id</label>
+    <input type="text" id="job" autocomplete="off" required pattern="[A-Za-z0-9_\-]+">
+    <label for="key">API key (kept only in this tab)</label>
+    <input type="password" id="key" autocomplete="off" required>
+    <button type="submit">Show evidence</button>
+  </form>
+  <p id="status" class="muted" role="status"></p>
+
+  <section id="result" hidden>
+    <div id="verdict" class="banner"></div>
+    <h2>Reasons</h2>
+    <ul id="reasons"></ul>
+    <div id="media"></div>
+    <h2>Every check</h2>
+    <div id="checks"></div>
+    <p class="muted" id="versions"></p>
+    <p class="muted">We never say "safe". "Nothing bad found" means our checks found nothing, not that it cannot harm you.</p>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="evidence.js"></script>
+</body>
+</html>

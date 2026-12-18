@@ -13,6 +13,14 @@ class TransientError(Exception):
     """A temporary fault (throttling, network blip). The manager retries these, at most twice."""
 
 
+class FileTooLarge(Exception):
+    """A file is over the size we can download or check."""
+
+    def __init__(self, size_bytes: int) -> None:
+        super().__init__(f"file is {size_bytes} bytes")
+        self.size_bytes = size_bytes
+
+
 # --- memory (component 13) -------------------------------------------------------------------
 
 
@@ -65,7 +73,32 @@ class ApiKeys(Protocol):
     def lookup(self, key_hash: str) -> dict[str, Any] | None: ...
 
 
-class Store(ResultCache, JobStore, UserStore, Dedup, RateLimiter, NumberReports, ApiKeys, Protocol):
+class CallStates(Protocol):
+    """Live-call text window (never audio)."""
+
+    def get_call_state(self, connection_id: str) -> dict[str, Any] | None: ...
+    def save_call_state(self, connection_id: str, state: dict[str, Any], ttl_seconds: int) -> None: ...
+    def delete_call_state(self, connection_id: str) -> None: ...
+
+
+class FeedbackStore(Protocol):
+    """User reports that a result was wrong. They go to human review, never straight into training."""
+
+    def save_feedback(self, job_id: str, feedback: dict[str, Any], ttl_seconds: int) -> None: ...
+
+
+class Store(
+    ResultCache,
+    JobStore,
+    UserStore,
+    Dedup,
+    RateLimiter,
+    NumberReports,
+    ApiKeys,
+    CallStates,
+    FeedbackStore,
+    Protocol,
+):
     """One adapter usually implements all of memory (one DynamoDB table)."""
 
 
@@ -81,6 +114,12 @@ class BlobStore(Protocol):
 
 
 # --- people-facing -------------------------------------------------------------------------
+
+
+class FileSource(Protocol):
+    def get_file(self, file_id: str) -> tuple[bytes, str]:
+        """Download a file. Returns (bytes, remote path). Raises FileTooLarge."""
+        ...
 
 
 class Messenger(Protocol):
@@ -155,7 +194,9 @@ class IndexedPhoto:
 
 
 class PhotoIndex(Protocol):
-    def candidates(self, phash: str, vector: Sequence[float] | None, limit: int = 5) -> list[IndexedPhoto]: ...
+    def candidates(
+        self, phash: str, vector: Sequence[float] | None, limit: int = 5
+    ) -> list[IndexedPhoto]: ...
     def image(self, photo: IndexedPhoto) -> bytes: ...
 
 

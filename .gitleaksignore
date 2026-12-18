@@ -1,0 +1,5 @@
+# Reviewed fake values in commit 5cbfd2d (both are marked `gitleaks:allow` in later commits):
+# - the throwaway SSH key template used as bait in the tool sandbox (its body is random per run)
+# - a made-up database password used by the secret-guard tests
+5cbfd2dfbbf6ded77890f9e73a396133abdf2125:sandbox/taste_tool.py:private-key:96
+5cbfd2dfbbf6ded77890f9e73a396133abdf2125:tests/unit/test_guard.py:generic-api-key:14

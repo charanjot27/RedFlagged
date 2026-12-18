@@ -1,0 +1,95 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends strace ffmpeg
+          pip install -e ".[dev,apk,guard]"
+          python -m playwright install --with-deps chromium
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Types (domain and application)
+        run: mypy
+      - name: Tests
+        run: pytest -q
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secret scan (gitleaks)
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar xz gitleaks
+          ./gitleaks detect --source . --redact --no-banner
+
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Dependency scan (pip-audit)
+        run: |
+          pip install pip-audit
+          pip-audit -r src/requirements.txt
+          pip-audit .
+
+  template:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+      - name: Template check
+        run: |
+          pip install cfn-lint
+          cfn-lint infra/template.yaml
+          python -c "import json; json.load(open('infra/statemachine.asl.json'))"
+          sam validate --lint --template infra/template.yaml --region ap-south-1
+
+  sandbox-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build sandbox image
+        run: docker build -f sandbox/Dockerfile -t redflagged-sandbox:ci .
+      - name: Image scan (trivy)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: redflagged-sandbox:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Where the flagged packages are (on failure)
+        if: failure()
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.70.0 \
+            image --quiet --severity CRITICAL,HIGH --ignore-unfixed --format json redflagged-sandbox:ci \
+            | jq -r '.Results[] | .Target as $t | (.Vulnerabilities // [])[] | [$t, .PkgName, .InstalledVersion, (.PkgPath // "-")] | @tsv'
+          docker run --rm --entrypoint sh redflagged-sandbox:ci -c \
+            'find / -xdev \( -name "certifi*" -o -name "urllib3*" -o -name "msgpack*" -o -name "setuptools*" \) 2>/dev/null | head -50'

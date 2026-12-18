@@ -1,0 +1,60 @@
+text,label,language,source,licence
+"Dear customer your SBI account will be blocked today. Update KYC now at http://sbi-kyc-update.example and share the OTP",bank_kyc,en,synthetic,CC0
+"Your PAN card is not linked, account suspended. Click the link to update immediately",bank_kyc,en,synthetic,CC0
+"Electricity connection will be cut tonight at 9:30 pm. Call officer immediately",bank_kyc,en,synthetic,CC0
+"Congratulations! You won Rs 25 lakh in KBC lucky draw. Pay processing fee to claim",prize,en,synthetic,CC0
+"You are selected for cashback reward of Rs 5000. Claim now before it expires",prize,en,synthetic,CC0
+"Part time job: earn Rs 3000 per day by liking YouTube videos. Join our Telegram group",job,en,synthetic,CC0
+"Work from home, daily income guaranteed, registration fee only Rs 499",job,en,synthetic,CC0
+"This is CBI. A parcel in your name has drugs. You are under digital arrest. Pay to clear your name",threat,en,synthetic,CC0
+"Mumbai police here, a FIR is registered against you for money laundering. Transfer money for verification",threat,en,synthetic,CC0
+"Your FedEx parcel is pending delivery, address incomplete. Pay Rs 25 redelivery fee at the link",delivery,en,synthetic,CC0
+"India Post: your package could not be delivered. Update address within 24 hours",delivery,en,synthetic,CC0
+"Mummy this is my new number, I lost my phone. Urgent money needed, please send to this UPI",family_emergency,en,synthetic,CC0
+"Uncle I had an accident and I am in hospital, please send Rs 20000 now",family_emergency,en,synthetic,CC0
+"Double your money in 30 days with guaranteed returns on crypto trading tips",other_scam,en,synthetic,CC0
+"Your income tax refund is approved, download this app and share screen with AnyDesk",other_scam,en,synthetic,CC0
+"Hi, are we still meeting for lunch tomorrow at 1?",normal,en,synthetic,CC0
+"Your OTP for login is 482913. Never share your OTP with anyone. Bank never asks for it.",normal,en,synthetic,CC0
+"Happy birthday! Have a wonderful year ahead",normal,en,synthetic,CC0
+"The meeting has moved to Thursday, please bring the report",normal,en,synthetic,CC0
+"Can you pick up milk on the way home?",normal,en,synthetic,CC0
+"प्रिय ग्राहक, आपका खाता आज बंद हो जाएगा। तुरंत केवाईसी अपडेट करें और ओटीपी बताइए",bank_kyc,hi,synthetic,CC0
+"आपका बिजली कनेक्शन आज रात कट जाएगा, तुरंत इस नंबर पर कॉल करें",bank_kyc,hi,synthetic,CC0
+"बधाई हो! आपने 25 लाख की लॉटरी जीती है। इनाम पाने के लिए फीस भेजें",prize,hi,synthetic,CC0
+"घर बैठे कमाएं 3000 रुपये रोज़, बस वीडियो लाइक करें",job,hi,synthetic,CC0
+"मैं पुलिस से बोल रहा हूँ, आपके नाम पर वारंट है, आप डिजिटल अरेस्ट में हैं, तुरंत पैसे भेजिए",threat,hi,synthetic,CC0
+"आपका पार्सल डिलीवरी के लिए रुका है, 25 रुपये फीस भरें",delivery,hi,synthetic,CC0
+"माँ यह मेरा नया नंबर है, मैं मुसीबत में हूँ, तुरंत पैसे भेजो",family_emergency,hi,synthetic,CC0
+"पैसा डबल करने का मौका, निवेश करें और गारंटी रिटर्न पाएं",other_scam,hi,synthetic,CC0
+"कल शाम को खाने पर आ रहे हो ना?",normal,hi,synthetic,CC0
+"आपका ओटीपी 482913 है। कभी भी OTP किसी को न बताएं।",normal,hi,synthetic,CC0
+"जन्मदिन की बहुत बहुत शुभकामनाएं",normal,hi,synthetic,CC0
+"बच्चों की छुट्टियां अगले हफ्ते से शुरू होंगी",normal,hi,synthetic,CC0
+"ਪਿਆਰੇ ਗਾਹਕ, ਤੁਹਾਡਾ ਖਾਤਾ ਬੰਦ ਹੋ ਜਾਵੇਗਾ, ਤੁਰੰਤ ਕੇਵਾਈਸੀ ਕਰੋ ਅਤੇ ਓਟੀਪੀ ਦੱਸੋ",bank_kyc,pa,synthetic,CC0
+"ਵਧਾਈਆਂ! ਤੁਸੀਂ 10 ਲੱਖ ਦੀ ਲਾਟਰੀ ਜਿੱਤੀ ਹੈ, ਇਨਾਮ ਲਈ ਫੀਸ ਭੇਜੋ",prize,pa,synthetic,CC0
+"ਘਰ ਬੈਠੇ ਰੋਜ਼ਾਨਾ ਕਮਾਈ, ਨੌਕਰੀ ਲਈ ਹੁਣੇ ਜੁੜੋ",job,pa,synthetic,CC0
+"ਮੈਂ ਪੁਲਿਸ ਤੋਂ ਬੋਲ ਰਿਹਾ ਹਾਂ, ਤੁਹਾਨੂੰ ਗ੍ਰਿਫ਼ਤਾਰ ਕੀਤਾ ਜਾਵੇਗਾ, ਪੈਸੇ ਭੇਜੋ",threat,pa,synthetic,CC0
+"ਤੁਹਾਡਾ ਪਾਰਸਲ ਡਿਲੀਵਰੀ ਲਈ ਰੁਕਿਆ ਹੈ, ਫੀਸ ਭਰੋ",delivery,pa,synthetic,CC0
+"ਮੰਮੀ ਇਹ ਮੇਰਾ ਨਵਾਂ ਨੰਬਰ ਹੈ, ਮੈਂ ਹਸਪਤਾਲ ਵਿੱਚ ਹਾਂ, ਜਲਦੀ ਪੈਸੇ ਭੇਜੋ",family_emergency,pa,synthetic,CC0
+"ਨਿਵੇਸ਼ ਕਰੋ ਅਤੇ ਪੈਸਾ ਡਬਲ ਕਰੋ, ਲੋਨ ਵੀ ਮਿਲੇਗਾ",other_scam,pa,synthetic,CC0
+"ਕੱਲ੍ਹ ਗੁਰਦੁਆਰੇ ਚੱਲਾਂਗੇ?",normal,pa,synthetic,CC0
+"ਤੁਹਾਡਾ ਓਟੀਪੀ 482913 ਹੈ। ਇਸਨੂੰ ਕਿਸੇ ਨੂੰ ਨਾ ਦੱਸੋ।",normal,pa,synthetic,CC0
+"ਜਨਮਦਿਨ ਮੁਬਾਰਕ ਹੋਵੇ",normal,pa,synthetic,CC0
+"ਬੱਚਿਆਂ ਦੀਆਂ ਛੁੱਟੀਆਂ ਅਗਲੇ ਹਫ਼ਤੇ ਹਨ",normal,pa,synthetic,CC0
+"Aapka account aaj band ho jayega, turant KYC update karo aur OTP batao",bank_kyc,hinglish,synthetic,CC0
+"Aapka bijli connection aaj raat kat jayega, abhi call karo",bank_kyc,hinglish,synthetic,CC0
+"Badhai ho! Aapne 25 lakh ki lottery jeeti hai, inaam ke liye fee bhejo",prize,hinglish,synthetic,CC0
+"Ghar baithe kamao 3000 rupaye roz, bas videos like karo",job,hinglish,synthetic,CC0
+"Main CBI se bol raha hoon, aapke parcel mein drugs mile hain, aap digital arrest mein ho, paise transfer karo",threat,hinglish,synthetic,CC0
+"Aapka courier delivery pending hai, 25 rupaye fee bharo link par",delivery,hinglish,synthetic,CC0
+"Mummy mera naya number hai, main musibat mein hoon, jaldi paise bhejo",family_emergency,hinglish,synthetic,CC0
+"Paisa double karo 30 din mein, guaranteed return crypto investment",other_scam,hinglish,synthetic,CC0
+"Kal shaam ko khane pe aa rahe ho na?",normal,hinglish,synthetic,CC0
+"Aapka OTP 482913 hai. OTP kisi ko na batayein.",normal,hinglish,synthetic,CC0
+"Happy birthday yaar, party kab de raha hai?",normal,hinglish,synthetic,CC0
+"Bachon ki chhuttiyan agle hafte se hain",normal,hinglish,synthetic,CC0
+"Meeting kal 11 baje hai, report le aana",normal,hinglish,synthetic,CC0
+"The train is late by 20 minutes, see you at the station",normal,en,synthetic,CC0
+"दवाई समय पर ले लेना, मैं शाम को फ़ोन करूँगी",normal,hi,synthetic,CC0
+"ਮੀਂਹ ਪੈ ਰਿਹਾ ਹੈ, ਛੱਤਰੀ ਲੈ ਜਾਣਾ",normal,pa,synthetic,CC0

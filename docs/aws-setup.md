@@ -61,7 +61,9 @@ redflagged set-webhook "$(aws cloudformation describe-stacks --stack-name redfla
 ## 6. Web pages
 
 Put `web/` on S3 + CloudFront (HTTPS is required for the microphone). Edit `web/config.js`:
-`apiBase` = the HTTP API URL (without `/v1`), `callsUrl` = the `CallsWebSocketUrl` output.
+`apiBase` = the `ApiUrl` output without `/v1`, `callsUrl` = the `CallsWebSocketUrl` output.
+Set the stack parameter `WebOrigin` to the pages' address (e.g. `https://app.example.com`) so the
+browser may call the API. `index.html` is the check page; `evidence.html` and `call.html` link from it.
 
 ## 7. Paid API keys
 

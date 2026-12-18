@@ -43,6 +43,12 @@ Parameters:
     Description: Egress 80/443 only, no ingress, no route to your other VPCs.
   AlarmEmail:
     Type: String
+  WebOrigin:
+    Type: String
+    Default: ""
+    Description: >-
+      Address the web pages are served from (e.g. https://app.example.com), so the browser may call
+      the API. Leave empty if the pages are not hosted separately.
   MonthlyBudgetUsd:
     Type: Number
     Default: 200
@@ -57,6 +63,7 @@ Parameters:
     Default: 5000
 
 Conditions:
+  HasWebOrigin: !Not [!Equals [!Ref WebOrigin, ""]]
   HasFactCheck: !Not [!Equals [!Ref FactCheckSecretArn, ""]]
   HasBedrock: !Not [!Equals [!Ref BedrockModelId, ""]]
   HasTextEndpoint: !Not [!Equals [!Ref TextEndpointName, ""]]
@@ -293,6 +300,13 @@ Resources:
       DefaultRouteSettings:
         ThrottlingBurstLimit: 200
         ThrottlingRateLimit: 100
+      CorsConfiguration: !If
+        - HasWebOrigin
+        - AllowOrigins: [!Ref WebOrigin]
+          AllowMethods: [GET, POST]
+          AllowHeaders: [content-type, x-api-key]
+          MaxAge: 600
+        - !Ref AWS::NoValue
       AccessLogSettings:
         DestinationArn: !GetAtt HttpApiLogs.Arn
         Format: '{"requestId":"$context.requestId","route":"$context.routeKey","status":"$context.status","latency":"$context.responseLatency"}'

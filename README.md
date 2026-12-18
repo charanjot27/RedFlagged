@@ -102,8 +102,8 @@ export TELEGRAM_BOT_TOKEN=...   # from @BotFather
 redflagged bot
 ```
 
-Local API and web pages (call mode and evidence page): `redflagged serve`, then open
-http://127.0.0.1:8080/call.html. Create an API key with `redflagged add-api-key "my team"`.
+Web version: `redflagged serve`, then open http://127.0.0.1:8080 to check a message, link, photo,
+video or app file in your browser (with the evidence page and live call mode, `/call.html`). Create an API key with `redflagged add-api-key "my team"`.
 
 ## What you need to supply
 

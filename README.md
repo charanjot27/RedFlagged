@@ -83,6 +83,15 @@ Local data (memory, blobs, evidence videos) goes in `.redflagged/`; set `LOCAL_D
 If your network only reaches the internet through a proxy, set `RF_PROXY=http://host:port` so the
 throwaway browser can open links.
 
+Testing and data tools (see [docs/testing.md](docs/testing.md)):
+
+```bash
+redflagged evaluate tests/samples/eval/sample_set.csv   # misses and false alarms per group
+redflagged prepare-data collected.csv cleaned.csv       # remove personal details before labelling
+redflagged index-photos photos.csv                      # add fact-checked photos in bulk
+python scripts/load_test.py --help                      # webhook load test (staging)
+```
+
 Run the Telegram bot on your computer (long polling, no webhook needed):
 
 ```bash
@@ -110,4 +119,4 @@ minutes per link or tool. Budget alerts at 25/50/80% are in the template.
 
 Deploying: see [docs/aws-setup.md](docs/aws-setup.md). Contract between checks:
 [docs/contract.md](docs/contract.md). Privacy: [docs/privacy.md](docs/privacy.md).
-Decisions: [docs/decisions/](docs/decisions/). Alarms: [docs/runbooks/](docs/runbooks/).
+Final testing: [docs/testing.md](docs/testing.md). Decisions: [docs/decisions/](docs/decisions/). Alarms: [docs/runbooks/](docs/runbooks/).

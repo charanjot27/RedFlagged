@@ -6,6 +6,7 @@ For development only. On AWS the same handlers run behind API Gateway.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import logging
 import mimetypes
@@ -15,12 +16,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl
 
+from redflagged.adapters.local_blobs import LocalBlobStore
 from redflagged.bootstrap import App
 from redflagged.entrypoints import api, call_socket
 
 log = logging.getLogger(__name__)
 
 WEB_ROOT = Path(__file__).resolve().parents[3] / "web"
+BLOB_PREFIX = "/local/blobs"
 _ROUTES = [
     ("POST", re.compile(r"^/v1/checks$"), "POST /v1/checks"),
     ("GET", re.compile(r"^/v1/checks/(?P<id>[A-Za-z0-9_\-]+)$"), "GET /v1/checks/{id}"),
@@ -122,9 +125,12 @@ def make_handler(app: App, web_root: Path = WEB_ROOT) -> type[BaseHTTPRequestHan
         def do_GET(self) -> None:
             if self._api("GET"):
                 return
+            if self.path.startswith(BLOB_PREFIX + "/"):
+                self._blob()
+                return
             path = self.path.split("?", 1)[0]
             if path in ("", "/"):
-                path = "/call.html"
+                path = "/index.html"
             target = (web_root / path.lstrip("/")).resolve()
             if web_root.resolve() not in target.parents or not target.is_file():
                 self._send(404, b"not found", {"Content-Type": "text/plain"})
@@ -144,10 +150,39 @@ def make_handler(app: App, web_root: Path = WEB_ROOT) -> type[BaseHTTPRequestHan
                 },
             )
 
+        def _blob(self) -> None:
+            """Evidence videos and pictures, only through a short-lived signed link."""
+            path, _, query = self.path.partition("?")
+            key = path[len(BLOB_PREFIX) + 1 :]
+            params = dict(parse_qsl(query))
+            blobs = app.blobs
+            allowed = (
+                isinstance(blobs, LocalBlobStore)
+                and key.startswith(("evidence/", "photo-index/"))
+                and blobs.verify_link(key, params.get("expires", ""), params.get("sig", ""))
+            )
+            if not allowed:
+                self._send(404, b"not found", {"Content-Type": "text/plain"})
+                return
+            try:
+                data = blobs.get(key)
+            except (OSError, ValueError):
+                self._send(404, b"not found", {"Content-Type": "text/plain"})
+                return
+            ctype = mimetypes.guess_type(key)[0] or "application/octet-stream"
+            self._send(
+                200,
+                data,
+                {"Content-Type": ctype, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+            )
+
     return Handler
 
 
 def serve(app: App, host: str = "127.0.0.1", port: int = 8080) -> None:
+    if isinstance(app.blobs, LocalBlobStore):
+        secret = hashlib.sha256(b"local-links|" + app.fingerprint_key).digest()
+        app.blobs.serve_over_http(BLOB_PREFIX, secret)
     server = ThreadingHTTPServer((host, port), make_handler(app))
     print(json.dumps({"listening": f"http://{host}:{port}"}))
     try:

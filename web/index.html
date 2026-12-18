@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Red Flagged - check before you trust</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🚩%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>🚩 Red Flagged</h1>
+  <p class="muted">We open it before you do. Paste a message or link, or choose a file, and we check it before you trust it.</p>
+
+  <form id="check" class="card">
+    <div class="row" role="tablist" aria-label="What to check">
+      <button type="button" role="tab" id="tab-text" aria-selected="true" aria-controls="panel-text">Message or link</button>
+      <button type="button" role="tab" id="tab-file" aria-selected="false" aria-controls="panel-file" class="secondary">Photo, video or app file</button>
+    </div>
+
+    <div id="panel-text" role="tabpanel" aria-labelledby="tab-text">
+      <label for="text">Paste the message or link</label>
+      <textarea id="text" rows="6" maxlength="8000" placeholder="e.g. Your KYC is pending. Share the OTP sent to your phone…"></textarea>
+    </div>
+
+    <div id="panel-file" role="tabpanel" aria-labelledby="tab-file" hidden>
+      <label for="file">Choose a file (up to 20 MB)</label>
+      <input type="file" id="file" accept="image/*,video/*,.apk,.zip">
+      <label for="caption">What did the message with it say? (optional)</label>
+      <input type="text" id="caption" maxlength="1000" placeholder="e.g. Flood in Delhi today">
+    </div>
+
+    <label for="language">Answer in</label>
+    <select id="language">
+      <option value="en">English</option>
+      <option value="hi">हिन्दी</option>
+      <option value="pa">ਪੰਜਾਬੀ</option>
+      <option value="hinglish">Hinglish</option>
+    </select>
+
+    <button type="submit" id="submit">🚩 Check it</button>
+  </form>
+
+  <p id="status" class="muted" role="status" aria-live="polite"></p>
+
+  <section id="result" hidden aria-live="polite">
+    <div id="verdict" class="banner"></div>
+    <p id="reply" class="reply"></p>
+    <div id="media"></div>
+    <p><a id="evidence" href="evidence.html">See every check and its evidence</a></p>
+  </section>
+
+  <p class="muted">We never say "safe". "Nothing bad found" means our checks found nothing, not that it cannot harm you.
+    What we keep: a fingerprint of the item and our answer, for up to 30 days; originals are deleted within 24 hours.</p>
+  <p class="muted"><a href="call.html">Live call protection</a></p>
+</main>
+<script src="config.js"></script>
+<script src="check.js"></script>
+</body>
+</html>

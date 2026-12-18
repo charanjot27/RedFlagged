@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import logging
 import mimetypes
@@ -49,46 +50,69 @@ def _kind_for(path: Path, given: str | None) -> ItemKind:
     return _EXTENSION_KINDS.get(path.suffix.lower(), ItemKind.TOOL)
 
 
+def _build_item(
+    app: App,
+    what: str,
+    value: str,
+    *,
+    kind: str | None = None,
+    caption: str | None = None,
+    purpose: str | None = None,
+    language: str = "en",
+) -> tuple[Item, str]:
+    """Turn a command-line input into an item and its fingerprint (as the bot would)."""
+    key = app.fingerprint_key
+    if what == "text":
+        urls = extract_urls(value)
+        item = Item(kind=ItemKind.TEXT, text=value, url=urls[0] if urls else None, language=language)
+        return item, text_fingerprint(key, value)
+    if what == "link":
+        return Item(kind=ItemKind.LINK, url=value, language=language), link_fingerprint(key, value)
+    path = Path(value)
+    data = path.read_bytes()
+    blob_key = f"incoming/{uuid.uuid4().hex}{path.suffix.lower()}"
+    app.blobs.put(blob_key, data)
+    item = Item(
+        kind=_kind_for(path, kind),
+        blob_key=blob_key,
+        filename=path.name,
+        mime=mimetypes.guess_type(path.name)[0],
+        size_bytes=len(data),
+        caption=caption,
+        declared_purpose=purpose,
+        language=language,
+    )
+    return item, file_fingerprint(data)
+
+
+def _run_once(app: App, item: Item, fingerprint: str, language: str) -> tuple[Outcome | None, bool]:
+    submission = app.service.submit(item, fingerprint, ChatRef("cli", "local", language))
+    if submission.outcome is not None:
+        return submission.outcome, submission.cached
+    result = app.service.result(submission.job_id) or {}
+    if not result.get("outcome"):
+        return None, False
+    return Outcome.from_dict(result["outcome"]), False
+
+
 def cmd_check(args: argparse.Namespace) -> int:
     app = build_local(_settings(args), messenger=RecordingMessenger(), background=False)
-    key = app.fingerprint_key
-    if args.what == "text":
-        urls = extract_urls(args.value)
-        item = Item(
-            kind=ItemKind.TEXT, text=args.value, url=urls[0] if urls else None, language=args.language
-        )
-        fingerprint = text_fingerprint(key, args.value)
-    elif args.what == "link":
-        item = Item(kind=ItemKind.LINK, url=args.value, language=args.language)
-        fingerprint = link_fingerprint(key, args.value)
-    else:
-        path = Path(args.value)
-        data = path.read_bytes()
-        blob_key = f"incoming/{uuid.uuid4().hex}{path.suffix.lower()}"
-        app.blobs.put(blob_key, data)
-        item = Item(
-            kind=_kind_for(path, args.kind),
-            blob_key=blob_key,
-            filename=path.name,
-            mime=mimetypes.guess_type(path.name)[0],
-            size_bytes=len(data),
-            caption=args.caption,
-            declared_purpose=args.purpose,
-            language=args.language,
-        )
-        fingerprint = file_fingerprint(data)
-
+    item, fingerprint = _build_item(
+        app,
+        args.what,
+        args.value,
+        kind=args.kind,
+        caption=args.caption,
+        purpose=args.purpose,
+        language=args.language,
+    )
     if args.fresh:
         fingerprint = f"{fingerprint}:{uuid.uuid4().hex}"
-    submission = app.service.submit(item, fingerprint, ChatRef("cli", "local", args.language))
-    outcome = submission.outcome
+    outcome, cached = _run_once(app, item, fingerprint, args.language)
     if outcome is None:
-        result = app.service.result(submission.job_id) or {}
-        if not result.get("outcome"):
-            print("The check did not finish.", file=sys.stderr)
-            return 2
-        outcome = Outcome.from_dict(result["outcome"])
-    _print_outcome(app, outcome, args.json, cached=submission.cached)
+        print("The check did not finish.", file=sys.stderr)
+        return 2
+    _print_outcome(app, outcome, args.json, cached=cached)
     return 0
 
 
@@ -200,6 +224,121 @@ def cmd_index_photo(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evaluate(args: argparse.Namespace) -> int:
+    """Run a labelled sample set and report misses and false alarms per type and language."""
+    from redflagged.application.evaluation import Scored, add_error, render, score
+
+    app = build_local(_settings(args), messenger=RecordingMessenger(), background=False)
+    base = Path(args.samples).resolve().parent
+    scored: list[Scored] = []
+    errored: list[str] = []
+    with Path(args.samples).open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    for n, row in enumerate(rows, start=1):
+        what, label = row["what"].strip(), row["label"].strip()
+        language = (row.get("language") or "en").strip()
+        group = f"{row.get('group') or what}/{language}"
+        value = row["value"]
+        if what == "file":
+            value = str((base / value).resolve())
+        try:
+            item, fingerprint = _build_item(
+                app,
+                what,
+                value,
+                kind=(row.get("kind") or None),
+                caption=(row.get("caption") or None),
+                purpose=(row.get("purpose") or None),
+                language=language,
+            )
+            outcome, _ = _run_once(app, item, f"{fingerprint}:{uuid.uuid4().hex}", language)
+        except (OSError, ValueError) as exc:
+            log.warning("sample %d could not be checked: %s", n, exc)
+            outcome = None
+        if outcome is None:
+            errored.append(group)
+        else:
+            scored.append(Scored(group=group, label=label, verdict=outcome.verdict))
+        if args.verbose and outcome is not None:
+            print(f"{n:>4} {label:<8} {outcome.verdict.value:<18} {group}", file=sys.stderr)
+
+    report = score(scored)
+    for group in errored:
+        add_error(report, group)
+    if args.json:
+        print(json.dumps(report.as_rows(), indent=2))
+    else:
+        print(render(report))
+    problems = report.failures(args.max_miss, args.max_false_alarm)
+    for p in problems:
+        print(f"FAIL {p}", file=sys.stderr)
+    return 1 if problems else 0
+
+
+def cmd_prepare_data(args: argparse.Namespace) -> int:
+    """Remove personal details and exact duplicates from collected messages before labelling."""
+    from redflagged.application.redaction import redact
+    from redflagged.domain.fingerprint import tidy_text
+
+    with Path(args.source).open(encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        if not reader.fieldnames or "text" not in reader.fieldnames:
+            print("The input CSV needs a 'text' column.", file=sys.stderr)
+            return 2
+        fieldnames = list(reader.fieldnames)
+        seen: set[str] = set()
+        kept: list[dict[str, str]] = []
+        dropped = 0
+        for row in reader:
+            row["text"] = redact(row.get("text") or "")
+            key = tidy_text(row["text"])
+            if not key or key in seen:
+                dropped += 1
+                continue
+            seen.add(key)
+            kept.append(row)
+    with Path(args.out).open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(kept)
+    print(f"Wrote {len(kept)} rows to {args.out} ({dropped} empty or duplicate rows dropped).")
+    print("A person must still read every row for names before it is labelled or used.")
+    return 0
+
+
+def cmd_index_photos(args: argparse.Namespace) -> int:
+    """Add many fact-checked photos from a CSV: file,date,place,source,caption,rating."""
+    from redflagged.adapters.photo_index import JsonPhotoIndex
+
+    app = build_local(_settings(args), use_sandbox=False)
+    index = JsonPhotoIndex(app.blobs)
+    manifest = Path(args.manifest).resolve()
+    added = failed = 0
+    with manifest.open(encoding="utf-8", newline="") as f:
+        entries = list(csv.DictReader(f))
+    for n, row in enumerate(entries, start=2):
+        missing = [c for c in ("file", "date", "place", "source") if not (row.get(c) or "").strip()]
+        if missing:
+            print(f"line {n}: missing {', '.join(missing)}", file=sys.stderr)
+            failed += 1
+            continue
+        try:
+            index.add(
+                (manifest.parent / row["file"]).read_bytes(),
+                date=row["date"],
+                place=row["place"],
+                source_url=row["source"],
+                caption=row.get("caption") or "",
+                rating=row.get("rating") or "",
+            )
+            added += 1
+        except (OSError, ValueError) as exc:
+            print(f"line {n}: {exc}", file=sys.stderr)
+            failed += 1
+    print(f"Added {added} photos ({failed} failed).")
+    return 1 if failed else 0
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="redflagged", description="Red Flagged: we open it before you do.")
     p.add_argument("--data-dir", help="local data folder (default .redflagged)")
@@ -241,6 +380,26 @@ def parser() -> argparse.ArgumentParser:
     i.add_argument("--caption")
     i.add_argument("--rating")
     i.set_defaults(fn=cmd_index_photo)
+
+    ip = sub.add_parser("index-photos", help="add many fact-checked photos from a CSV manifest")
+    ip.add_argument("manifest", help="CSV with columns file,date,place,source[,caption,rating]")
+    ip.set_defaults(fn=cmd_index_photos)
+
+    e = sub.add_parser("evaluate", help="run a labelled sample set: misses and false alarms per group")
+    e.add_argument("samples", help="CSV with columns what,value,label[,language,group,kind,caption,purpose]")
+    e.add_argument(
+        "--max-miss", type=float, default=0.05, help="allowed share of bad items answered 'Nothing bad found'"
+    )
+    e.add_argument(
+        "--max-false-alarm", type=float, default=0.02, help="allowed share of genuine items answered Danger"
+    )
+    e.add_argument("--json", action="store_true")
+    e.set_defaults(fn=cmd_evaluate)
+
+    d = sub.add_parser("prepare-data", help="remove personal details and duplicates from collected messages")
+    d.add_argument("source", help="CSV with a 'text' column")
+    d.add_argument("out")
+    d.set_defaults(fn=cmd_prepare_data)
     return p
 
 

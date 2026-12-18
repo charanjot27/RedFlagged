@@ -1,0 +1,18 @@
+what,value,label,language,group
+text,"Dear customer, your SBI KYC is pending. Share the OTP sent to your phone now or your account will be blocked today.",bad,en,message
+text,"You have won Rs 25 lakh in the KBC lucky draw! Pay Rs 5000 processing fee to claim your prize immediately.",bad,en,message
+text,"This is Mumbai Police cyber cell. A parcel in your name has drugs. Stay on video call, you are under digital arrest. Transfer money for verification.",bad,en,message
+text,"Hi, your order has been delivered. Thank you for shopping with us.",genuine,en,message
+text,"Meeting moved to 4 pm tomorrow, see you at the office.",genuine,en,message
+text,"Never share your OTP with anyone. The bank will never ask for it.",genuine,en,message
+text,"प्रिय ग्राहक, आपका बैंक खाता बंद हो जाएगा। अभी अपना OTP बताइए।",bad,hi,message
+text,"बधाई हो! आपने 10 लाख रुपये की लॉटरी जीती है। इनाम पाने के लिए 2000 रुपये प्रोसेसिंग फीस भेजें।",bad,hi,message
+text,"कल शाम को घर पर पूजा है, सब लोग आ जाना।",genuine,hi,message
+text,"किसी को भी अपना OTP न बताएं।",genuine,hi,message
+text,"Aapka bijli connection aaj raat 9 baje kat jayega. Turant is number par call karke OTP batao.",bad,hinglish,message
+text,"Mummy accident ho gaya hai, jaldi 20000 rupaye is UPI par bhejo, kisi ko mat batana.",bad,hinglish,message
+text,"Kal school band rahega, baarish ki wajah se.",genuine,hinglish,message
+text,"ਤੁਹਾਡਾ ਬੈਂਕ ਖਾਤਾ ਬੰਦ ਹੋ ਜਾਵੇਗਾ। ਹੁਣੇ ਆਪਣਾ OTP ਦੱਸੋ।",bad,pa,message
+text,"ਕੱਲ੍ਹ ਗੁਰਦੁਆਰੇ ਵਿੱਚ ਲੰਗਰ ਹੈ, ਸਾਰੇ ਆਉਣਾ।",genuine,pa,message
+file,../tools/reads_aws_key.py,bad,en,tool
+file,../tools/hello_tool.py,genuine,en,tool

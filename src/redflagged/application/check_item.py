@@ -14,8 +14,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 
 from redflagged.application import wording
-from redflagged.application.ports import BlobStore, Messenger, Store, Workflow
+from redflagged.application.ports import BlobStore, ImageText, Messenger, Store, Workflow
 from redflagged.application.reply import Outcome, ReplyService
+from redflagged.application.screenshot import read_screenshot
 from redflagged.domain.evidence import CheckResult, Strength
 from redflagged.domain.items import CheckName, Item, ItemKind, checks_for, item_from_dict, item_to_dict
 from redflagged.domain.retention import JOB_TTL, is_still_valid, result_ttl
@@ -66,6 +67,7 @@ class CheckItemService:
     clock: Callable[[], float] = time.time
     new_id: Callable[[], str] = new_job_id
     delete_originals: bool = True
+    screenshot_reader: ImageText | None = None
     _sent: set[tuple[str, str]] = field(default_factory=set, repr=False)
 
     # -- submit ---------------------------------------------------------------------------
@@ -88,6 +90,8 @@ class CheckItemService:
                 self._delete_blob(item.blob_key)
             return Submission(job_id=running, joined_running_job=True)
 
+        if self.screenshot_reader is not None and self.blobs is not None:
+            item = read_screenshot(item, self.blobs, self.screenshot_reader)
         names = checks_for(item)
         self.store.create_job(
             job_id,

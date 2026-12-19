@@ -157,9 +157,6 @@ _KEYWORDS: dict[str, tuple[str, ...]] = {
         "lost my phone",
         "in trouble",
         "emergency",
-        "mummy",
-        "papa",
-        "beta",
         "help me",
         "urgent money",
         "mera naya number",
@@ -200,6 +197,10 @@ _KEYWORDS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# How family members address each other. Normal in family chats: they only count towards a "family
+# emergency" scam when the message also pushes (money, urgency, a code).
+_FAMILY_ADDRESS = ("mummy", "mumma", "mom", "maa", "papa", "dad", "beta", "beti", "bhaiya", "didi")
+
 _LINK = re.compile(r"(?i)(https?://|www\.|\bbit\.ly\b|\btinyurl\b|\.apk\b)")
 
 
@@ -236,6 +237,8 @@ class HeuristicTextModel:
                 raw["threat"] += 0.8
 
         pressure = 0.5 * urgency + (0.6 if money else 0.0) + (0.9 if secret else 0.0) + (0.3 if link else 0.0)
+        if pressure:
+            raw["family_emergency"] += 0.45 * _hits(low, _FAMILY_ADDRESS)
         best = max(raw, key=lambda k: raw[k])
         scores = {}
         for label, value in raw.items():

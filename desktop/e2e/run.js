@@ -109,6 +109,20 @@ async function main() {
     assert.equal(normal.verdict, "NOTHING_BAD_FOUND");
     console.log("ok 3 - ordinary message:", normal.headline);
 
+    // 3b. The shortcut checks highlighted text first (Linux: the selection clipboard), the copy otherwise.
+    const highlighted = await app.evaluate(async ({ clipboard }, scam) => {
+      await clipboard.writeText("Meeting moved to 4 pm tomorrow, see you at the office.");
+      await clipboard.selection.writeText(scam);
+      return globalThis.__redflagged.checker.checkSelectionOrClipboard();
+    }, SCAM);
+    assert.ok(["DANGER", "NOT_SURE"].includes(highlighted.verdict), "highlighted scam text was checked");
+    const fallback = await app.evaluate(async ({ clipboard }) => {
+      await clipboard.selection.clear();
+      return globalThis.__redflagged.checker.checkSelectionOrClipboard();
+    });
+    assert.equal(fallback.verdict, "NOTHING_BAD_FOUND", "nothing highlighted: the copied text was checked");
+    console.log("ok 3b - highlighted text is checked first, copied text otherwise");
+
     // 4. Popup closes with Esc; evidence opens only on the configured server.
     await shown.page.keyboard.press("Escape");
     const visible = await app.evaluate(() => globalThis.__redflagged.windows.popup.isVisible());

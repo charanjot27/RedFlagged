@@ -55,9 +55,11 @@ class Checker {
    * @param {() => object} deps.settings  current settings
    * @param {(view: object) => void} deps.show  shows a view in the popup
    * @param {() => void} deps.needConsent  opens the settings window to ask for consent
+   * @param {import("./selection").SelectionReader} [deps.selection]  reads highlighted text
    */
-  constructor({ api, settings, show, needConsent }) {
+  constructor({ api, settings, show, needConsent, selection }) {
     this.api = api;
+    this.selection = selection || null;
     this.settings = settings;
     this.show = show;
     this.needConsent = needConsent;
@@ -66,6 +68,15 @@ class Checker {
 
   checkClipboard() {
     return this.run(() => clipboardRequest(this.settings().language));
+  }
+
+  /** The shortcut: highlighted text if there is some (and the setting is on), else what was copied. */
+  checkSelectionOrClipboard() {
+    return this.run(async () => {
+      const { language, checkSelection } = this.settings();
+      const text = checkSelection && this.selection ? await this.selection.read() : null;
+      return text ? textRequest(text, language) : clipboardRequest(language);
+    });
   }
 
   checkFile(filePath) {

@@ -1,0 +1,72 @@
+name: sdk
+
+on:
+  pull_request:
+    paths:
+      - "sdk/**"
+      - ".github/workflows/sdk.yml"
+  push:
+    branches: [main]
+    paths:
+      - "sdk/**"
+      - ".github/workflows/sdk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    defaults:
+      run:
+        working-directory: sdk/python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: pip install -e ".[test]" requests httpx aiohttp
+      - name: Tests
+        run: pytest -q
+      - name: Build
+        if: matrix.python == '3.13'
+        run: |
+          pip install build
+          python -m build --outdir dist .
+      - uses: actions/upload-artifact@v4
+        if: matrix.python == '3.13'
+        with:
+          name: redflagged-shield-python
+          path: sdk/python/dist/*
+          retention-days: 14
+
+  js:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["18", "22"]
+    defaults:
+      run:
+        working-directory: sdk/js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Tests
+        run: npm test
+      - name: Pack
+        if: matrix.node == '22'
+        run: npm pack
+      - uses: actions/upload-artifact@v4
+        if: matrix.node == '22'
+        with:
+          name: redflagged-shield-js
+          path: sdk/js/*.tgz
+          retention-days: 14

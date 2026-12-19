@@ -2,6 +2,17 @@
 
 Nothing here has been run against a real account yet. Follow it on **staging** first.
 
+**The easy way:** one command does every step below for you, asks for your keys with hidden input,
+and tests the result at the end:
+
+```bash
+bash scripts/deploy.sh --email you@example.com
+```
+
+Run it again after code changes (it only rebuilds what changed). `--dry-run` shows every step without
+changing anything; `--teardown` deletes what it created. The sections below explain the same steps by
+hand, for when you want to understand or change them.
+
 ## 0. Accounts and region
 
 * Three accounts are best: staging, production, sandbox (throwaway computers). AWS Organizations.

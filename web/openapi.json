@@ -1,0 +1,1155 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Red Flagged API",
+  "version": "0.1.0",
+  "summary": "Check messages, links, screenshots, app files and callers before you trust them.",
+  "description": "Every answer is one of three verdicts: `DANGER`, `NOT_SURE` or `NOTHING_BAD_FOUND`. Red Flagged never\nsays \"safe\". A check that fails gives `NOT_SURE`, never a clean result. Rules decide the verdict;\nAI only explains it.\n\n**Keys.** Apps and pages sign up once with `POST /v1/devices` and send the returned key in the\n`X-Api-Key` header. Business keys are created by the operator (`redflagged add-api-key`).\n\n**Errors** always look like `{\"error\": \"<plain words>\", \"code\": \"<stable code>\", \"request_id\": \"...\"}`.\nEvery response has an `X-Request-Id` header; quote it when you report a problem.\n",
+  "license": {
+   "name": "Proprietary"
+  }
+ },
+ "servers": [
+  {
+   "url": "http://127.0.0.1:8080",
+   "description": "Your own computer (`redflagged serve`)"
+  },
+  {
+   "url": "https://{api}.execute-api.{region}.amazonaws.com",
+   "description": "AWS (the stack's ApiUrl, without /v1)",
+   "variables": {
+    "api": {
+     "default": "abc123"
+    },
+    "region": {
+     "default": "ap-south-1"
+    }
+   }
+  }
+ ],
+ "security": [
+  {
+   "deviceKey": []
+  }
+ ],
+ "tags": [
+  {
+   "name": "Checks"
+  },
+  {
+   "name": "Callers"
+  },
+  {
+   "name": "Calls"
+  },
+  {
+   "name": "Service"
+  }
+ ],
+ "paths": {
+  "/v1/health": {
+   "get": {
+    "tags": [
+     "Service"
+    ],
+    "summary": "Is the service working?",
+    "operationId": "getHealth",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Status of each part. No secrets.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Health"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/devices": {
+   "post": {
+    "tags": [
+     "Service"
+    ],
+    "summary": "Sign up this device or browser",
+    "description": "Returns a key that links this device to its own checks. No name, email or phone number.",
+    "operationId": "createDevice",
+    "security": [],
+    "responses": {
+     "201": {
+      "description": "The new key. Shown once; store it on the device.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "api_key",
+          "client_id"
+         ],
+         "properties": {
+          "api_key": {
+           "type": "string",
+           "examples": [
+            "rf_0123abcd..."
+           ]
+          },
+          "client_id": {
+           "type": "string",
+           "examples": [
+            "dev_0123456789abcdef"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "429": {
+      "$ref": "#/components/responses/TooMany"
+     }
+    }
+   }
+  },
+  "/v1/links/quick": {
+   "get": {
+    "tags": [
+     "Checks"
+    ],
+    "summary": "Quick check of a link's address only",
+    "description": "Look-alike names, private addresses and very new domains, in about a second. Does not open the page (no throwaway browser). Used by Red Flagged Shield to judge where a program sends data. `warn` is true when the address alone is a strong warning sign.",
+    "operationId": "quickLink",
+    "parameters": [
+     {
+      "name": "url",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uri"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "What the address shows.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "verdict",
+          "warn",
+          "signals",
+          "completed"
+         ],
+         "properties": {
+          "verdict": {
+           "type": "string",
+           "enum": [
+            "DANGER",
+            "NOT_SURE",
+            "NOTHING_BAD_FOUND"
+           ]
+          },
+          "warn": {
+           "type": "boolean"
+          },
+          "completed": {
+           "type": "boolean"
+          },
+          "signals": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "strength": {
+              "type": "string",
+              "enum": [
+               "PROOF",
+               "STRONG",
+               "CLUE"
+              ]
+             },
+             "reason": {
+              "type": "string"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/BadInput"
+     },
+     "401": {
+      "$ref": "#/components/responses/NotSignedIn"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooMany"
+     },
+     "503": {
+      "$ref": "#/components/responses/Unavailable"
+     }
+    }
+   }
+  },
+  "/v1/checks": {
+   "post": {
+    "tags": [
+     "Checks"
+    ],
+    "summary": "Check a message, link or file",
+    "operationId": "createCheck",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CheckRequest"
+       },
+       "examples": {
+        "text": {
+         "value": {
+          "type": "text",
+          "text": "Your KYC is pending. Share the OTP now.",
+          "language": "hi"
+         }
+        },
+        "link": {
+         "value": {
+          "type": "link",
+          "url": "https://sbi-kyc-update.example/login"
+         }
+        },
+        "photo": {
+         "value": {
+          "type": "photo",
+          "filename": "screenshot.png",
+          "file_base64": "iVBORw0KGgo...",
+          "language": "auto"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Answered at once from memory (seen before).",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Submitted"
+        }
+       }
+      }
+     },
+     "202": {
+      "description": "Checking. Read the answer with GET /v1/checks/{id}.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Submitted"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/BadInput"
+     },
+     "401": {
+      "$ref": "#/components/responses/NotSignedIn"
+     },
+     "413": {
+      "$ref": "#/components/responses/TooLarge"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooMany"
+     }
+    }
+   }
+  },
+  "/v1/checks/{id}": {
+   "get": {
+    "tags": [
+     "Checks"
+    ],
+    "summary": "Read the answer",
+    "description": "Poll every 1-4 seconds until `status` is `DONE`. Only the key that asked may read it, or anyone\nwith the read-only `view` token from `evidence_path` (valid for one hour).\n",
+    "operationId": "getCheck",
+    "security": [
+     {
+      "deviceKey": []
+     },
+     {}
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/CheckId"
+     },
+     {
+      "name": "language",
+      "in": "query",
+      "description": "Language of `reply`. `auto` (default) uses the language the item was checked in.",
+      "schema": {
+       "$ref": "#/components/schemas/Language"
+      }
+     },
+     {
+      "name": "view",
+      "in": "query",
+      "description": "Read-only token from `evidence_path`; no key needed with it.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The check, and its answer when done.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CheckResult"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/NotSignedIn"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/v1/checks/{id}/feedback": {
+   "post": {
+    "tags": [
+     "Checks"
+    ],
+    "summary": "\"This answer was wrong\"",
+    "description": "Goes to a person for review. Never used to train anything automatically.",
+    "operationId": "sendFeedback",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/CheckId"
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "expected_verdict": {
+          "$ref": "#/components/schemas/Verdict"
+         },
+         "comment": {
+          "type": "string",
+          "maxLength": 1000
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Saved for human review.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "status": {
+           "const": "NEEDS_HUMAN_REVIEW"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/NotSignedIn"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/v1/numbers/{number}": {
+   "get": {
+    "tags": [
+     "Callers"
+    ],
+    "summary": "How many people reported this caller",
+    "description": "`REPORTED` once enough different devices reported it. `NO_WARNING` only means nobody has reported\nit to us yet; it never means the caller is safe. Numbers are stored only as keyed hashes.\n",
+    "operationId": "getNumber",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Number"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Report count.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "status",
+          "reports",
+          "warn_at"
+         ],
+         "properties": {
+          "status": {
+           "enum": [
+            "REPORTED",
+            "NO_WARNING"
+           ]
+          },
+          "reports": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "warn_at": {
+           "type": "integer",
+           "minimum": 1
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/BadInput"
+     },
+     "401": {
+      "$ref": "#/components/responses/NotSignedIn"
+     }
+    }
+   }
+  },
+  "/v1/numbers/{number}/report": {
+   "post": {
+    "tags": [
+     "Callers"
+    ],
+    "summary": "Report a scam caller",
+    "description": "Counts once per device. Reports alone never block anyone.",
+    "operationId": "reportNumber",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Number"
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Counted.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "reports": {
+           "type": "integer",
+           "minimum": 1
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/BadInput"
+     },
+     "401": {
+      "$ref": "#/components/responses/NotSignedIn"
+     }
+    }
+   }
+  },
+  "/v1/calls/session": {
+   "post": {
+    "tags": [
+     "Calls"
+    ],
+    "summary": "Short-lived permission for live call mode (speaker + second device)",
+    "operationId": "createCallSession",
+    "security": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "language": {
+          "$ref": "#/components/schemas/Language"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "A session token (and, on AWS, a signed Amazon Transcribe address).",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "token",
+          "expires_in"
+         ],
+         "properties": {
+          "token": {
+           "type": "string"
+          },
+          "expires_in": {
+           "type": "integer"
+          },
+          "transcribe_url": {
+           "type": "string",
+           "format": "uri"
+          }
+         }
+        }
+       }
+      }
+     },
+     "429": {
+      "$ref": "#/components/responses/TooMany"
+     }
+    }
+   }
+  },
+  "/v1/calls/protect": {
+   "post": {
+    "tags": [
+     "Calls"
+    ],
+    "summary": "\"Add Red Flagged to the call\": a one-time join code",
+    "description": "Dial `join_number`, enter `code`, then merge the calls. Everyone hears that the call is being checked.\nWatch for warnings with GET /v1/calls/protect/{id}/alerts. `503` when no phone line is set up.\n",
+    "operationId": "protectCall",
+    "responses": {
+     "201": {
+      "description": "A single-use code, valid for 10 minutes.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "session_id",
+          "code",
+          "join_number",
+          "expires_in",
+          "watch_token",
+          "dial"
+         ],
+         "properties": {
+          "session_id": {
+           "type": "string",
+           "examples": [
+            "call_0123abcd"
+           ]
+          },
+          "code": {
+           "type": "string",
+           "pattern": "^[0-9]{6}$"
+          },
+          "join_number": {
+           "type": "string",
+           "examples": [
+            "+918000000000"
+           ]
+          },
+          "expires_in": {
+           "type": "integer"
+          },
+          "watch_token": {
+           "type": "string"
+          },
+          "dial": {
+           "type": "string",
+           "examples": [
+            "tel:+918000000000,,123456%23"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/NotSignedIn"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooMany"
+     },
+     "503": {
+      "$ref": "#/components/responses/Unavailable"
+     }
+    }
+   }
+  },
+  "/v1/calls/protect/{id}/alerts": {
+   "get": {
+    "tags": [
+     "Calls"
+    ],
+    "summary": "Live warnings for a protected call",
+    "operationId": "getCallAlerts",
+    "security": [],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^call_[a-f0-9]+$"
+      }
+     },
+     {
+      "name": "token",
+      "in": "query",
+      "required": true,
+      "description": "The watch_token from POST /v1/calls/protect.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "since",
+      "in": "query",
+      "description": "Only warnings after this sequence number (use `next` from the last answer).",
+      "schema": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Status and new warnings. Text only; audio is never stored.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "status",
+          "alerts",
+          "next"
+         ],
+         "properties": {
+          "status": {
+           "type": "string",
+           "examples": [
+            "WAITING",
+            "LISTENING",
+            "ENDED"
+           ]
+          },
+          "alerts": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "seq": {
+              "type": "integer"
+             },
+             "level": {
+              "enum": [
+               "WARN",
+               "WATCH",
+               "OK"
+              ]
+             },
+             "reason": {
+              "type": "string"
+             }
+            }
+           }
+          },
+          "next": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "deviceKey": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "X-Api-Key"
+   }
+  },
+  "headers": {
+   "RequestId": {
+    "description": "Quote this when you report a problem.",
+    "schema": {
+     "type": "string"
+    }
+   }
+  },
+  "parameters": {
+   "CheckId": {
+    "name": "id",
+    "in": "path",
+    "required": true,
+    "schema": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]+$"
+    }
+   },
+   "Number": {
+    "name": "number",
+    "in": "path",
+    "required": true,
+    "description": "8 to 15 digits, optionally with a leading +.",
+    "schema": {
+     "type": "string",
+     "pattern": "^\\+?[0-9]{8,15}$"
+    }
+   }
+  },
+  "responses": {
+   "BadInput": {
+    "description": "Something in the request needs fixing; the message says what.",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "NotSignedIn": {
+    "description": "Missing or unknown X-Api-Key. Sign up with POST /v1/devices.",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "NotFound": {
+    "description": "Not found, expired, or not yours.",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "TooLarge": {
+    "description": "Over the 20 MB limit.",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "TooMany": {
+    "description": "Too many requests; wait and try again.",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "Unavailable": {
+    "description": "This part is not set up on this server.",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   }
+  },
+  "schemas": {
+   "Verdict": {
+    "enum": [
+     "DANGER",
+     "NOT_SURE",
+     "NOTHING_BAD_FOUND"
+    ]
+   },
+   "Language": {
+    "enum": [
+     "auto",
+     "en",
+     "hi",
+     "pa",
+     "hinglish"
+    ]
+   },
+   "Error": {
+    "type": "object",
+    "required": [
+     "error",
+     "code"
+    ],
+    "properties": {
+     "error": {
+      "type": "string",
+      "description": "A message a person understands."
+     },
+     "code": {
+      "enum": [
+       "invalid_input",
+       "not_signed_in",
+       "forbidden",
+       "not_found",
+       "conflict",
+       "too_large",
+       "too_many_requests",
+       "internal",
+       "unavailable"
+      ]
+     },
+     "request_id": {
+      "type": "string"
+     }
+    }
+   },
+   "CheckRequest": {
+    "type": "object",
+    "required": [
+     "type"
+    ],
+    "properties": {
+     "type": {
+      "enum": [
+       "text",
+       "link",
+       "photo",
+       "video",
+       "app",
+       "tool"
+      ]
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 8000,
+      "description": "For type text."
+     },
+     "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "For type link (http or https)."
+     },
+     "file_base64": {
+      "type": "string",
+      "contentEncoding": "base64",
+      "description": "For photo",
+      "video": null,
+      "app and tool (up to 20 MB).": null
+     },
+     "filename": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "caption": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Words sent with a photo or video."
+     },
+     "declared_purpose": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "For tools",
+      "what the tool is for.": null
+     },
+     "language": {
+      "$ref": "#/components/schemas/Language"
+     }
+    }
+   },
+   "Submitted": {
+    "type": "object",
+    "required": [
+     "job_id",
+     "status"
+    ],
+    "properties": {
+     "job_id": {
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "RUNNING",
+       "DONE"
+      ]
+     },
+     "outcome": {
+      "$ref": "#/components/schemas/Outcome"
+     }
+    }
+   },
+   "Outcome": {
+    "type": "object",
+    "required": [
+     "verdict",
+     "reasons"
+    ],
+    "properties": {
+     "job_id": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "verdict": {
+      "$ref": "#/components/schemas/Verdict"
+     },
+     "reasons": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "failed_checks": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "rules_version": {
+      "type": "string"
+     },
+     "model_version": {
+      "type": "string"
+     },
+     "checked_at": {
+      "type": "number"
+     },
+     "video_key": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "CheckResult": {
+    "type": "object",
+    "required": [
+     "job_id",
+     "status"
+    ],
+    "properties": {
+     "job_id": {
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "RUNNING",
+       "DONE"
+      ]
+     },
+     "outcome": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Outcome"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "reply": {
+      "type": "string",
+      "description": "The answer in simple words",
+      "in the asked language. Show this.": null
+     },
+     "evidence": {
+      "type": "array",
+      "description": "What each check found.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "check": {
+         "type": "string"
+        },
+        "completed": {
+         "type": "boolean"
+        },
+        "evidence": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "strength": {
+            "enum": [
+             "PROOF",
+             "STRONG",
+             "CLUE"
+            ]
+           },
+           "reason": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "media": {
+      "type": "object",
+      "description": "Short-lived links, e.g. `video` (recording from the throwaway phone).",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "evidence_path": {
+      "type": "string",
+      "description": "Read-only evidence page path (valid one hour), relative to the web pages."
+     }
+    }
+   },
+   "Health": {
+    "type": "object",
+    "required": [
+     "status",
+     "version",
+     "checks"
+    ],
+    "properties": {
+     "status": {
+      "enum": [
+       "ok",
+       "degraded"
+      ]
+     },
+     "version": {
+      "type": "string"
+     },
+     "time": {
+      "type": "integer"
+     },
+     "checks": {
+      "type": "object",
+      "properties": {
+       "store": {
+        "$ref": "#/components/schemas/PartState"
+       },
+       "blobs": {
+        "$ref": "#/components/schemas/PartState"
+       },
+       "sandbox": {
+        "$ref": "#/components/schemas/PartState"
+       },
+       "factcheck": {
+        "$ref": "#/components/schemas/PartState"
+       },
+       "ocr": {
+        "$ref": "#/components/schemas/PartState"
+       },
+       "ai": {
+        "$ref": "#/components/schemas/PartState"
+       }
+      }
+     }
+    }
+   },
+   "PartState": {
+    "enum": [
+     "ok",
+     false,
+     "error"
+    ]
+   }
+  }
+ }
+}

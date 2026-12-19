@@ -1,0 +1,35 @@
+{
+  "name": "@redflagged/shield",
+  "version": "0.1.0",
+  "description": "Add one line, see what your app is about to leak: warns or blocks secrets and personal data in outgoing requests.",
+  "license": "UNLICENSED",
+  "main": "./src/index.js",
+  "exports": {
+    ".": {
+      "import": "./index.mjs",
+      "require": "./src/index.js"
+    },
+    "./register": "./register.js",
+    "./detectors": "./src/detectors.js"
+  },
+  "files": [
+    "src",
+    "index.mjs",
+    "register.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "security",
+    "secrets",
+    "dlp",
+    "privacy",
+    "aadhaar",
+    "pan"
+  ]
+}

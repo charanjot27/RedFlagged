@@ -185,3 +185,52 @@ def headline(verdict: Verdict, language: str | None, news: bool = False) -> str:
 
 def all_headlines(verdict: Verdict) -> list[str]:
     return [t[lg][verdict.value] for t in (_HEADLINE, _NEWS_HEADLINE) for lg in LANGUAGES]
+
+
+# Privacy notes (application/privacy.py): shown under the answer, never part of the verdict.
+PRIVACY_NOTES: dict[str, dict[str, str]] = {
+    "en": {
+        "otp": "🔒 This contains an OTP. Never tell it to anyone.",
+        "pin": "🔒 This contains a PIN. Never tell it to anyone.",
+        "password": "🔒 This contains a password. Change it now and don't share it.",
+        "cvv": "🔒 This contains a card CVV. Never tell it to anyone.",
+        "card": "🔒 This contains a card number. Don't forward it or share it.",
+        "bank_account": "🔒 This contains a bank account number. Don't forward it.",
+        "aadhaar": "🔒 This contains an Aadhaar number. Don't send it to strangers.",
+        "pan": "🔒 This contains a PAN number. Don't send it to strangers.",
+    },
+    "hi": {
+        "otp": "🔒 इसमें OTP है। इसे कभी किसी को न बताएं।",
+        "pin": "🔒 इसमें PIN है। इसे कभी किसी को न बताएं।",
+        "password": "🔒 इसमें पासवर्ड है। इसे तुरंत बदलें और किसी को न बताएं।",
+        "cvv": "🔒 इसमें कार्ड का CVV है। इसे कभी किसी को न बताएं।",
+        "card": "🔒 इसमें कार्ड नंबर है। इसे आगे न भेजें और किसी को न बताएं।",
+        "bank_account": "🔒 इसमें बैंक खाता नंबर है। इसे आगे न भेजें।",
+        "aadhaar": "🔒 इसमें आधार नंबर है। इसे अनजान लोगों को न भेजें।",
+        "pan": "🔒 इसमें PAN नंबर है। इसे अनजान लोगों को न भेजें।",
+    },
+    "pa": {
+        "otp": "🔒 ਇਸ ਵਿੱਚ OTP ਹੈ। ਇਹ ਕਦੇ ਕਿਸੇ ਨੂੰ ਨਾ ਦੱਸੋ।",
+        "pin": "🔒 ਇਸ ਵਿੱਚ PIN ਹੈ। ਇਹ ਕਦੇ ਕਿਸੇ ਨੂੰ ਨਾ ਦੱਸੋ।",
+        "password": "🔒 ਇਸ ਵਿੱਚ ਪਾਸਵਰਡ ਹੈ। ਇਸਨੂੰ ਤੁਰੰਤ ਬਦਲੋ ਅਤੇ ਕਿਸੇ ਨੂੰ ਨਾ ਦੱਸੋ।",
+        "cvv": "🔒 ਇਸ ਵਿੱਚ ਕਾਰਡ ਦਾ CVV ਹੈ। ਇਹ ਕਦੇ ਕਿਸੇ ਨੂੰ ਨਾ ਦੱਸੋ।",
+        "card": "🔒 ਇਸ ਵਿੱਚ ਕਾਰਡ ਨੰਬਰ ਹੈ। ਇਸਨੂੰ ਅੱਗੇ ਨਾ ਭੇਜੋ ਅਤੇ ਕਿਸੇ ਨੂੰ ਨਾ ਦੱਸੋ।",
+        "bank_account": "🔒 ਇਸ ਵਿੱਚ ਬੈਂਕ ਖਾਤਾ ਨੰਬਰ ਹੈ। ਇਸਨੂੰ ਅੱਗੇ ਨਾ ਭੇਜੋ।",
+        "aadhaar": "🔒 ਇਸ ਵਿੱਚ ਆਧਾਰ ਨੰਬਰ ਹੈ। ਇਸਨੂੰ ਅਣਜਾਣ ਲੋਕਾਂ ਨੂੰ ਨਾ ਭੇਜੋ।",
+        "pan": "🔒 ਇਸ ਵਿੱਚ PAN ਨੰਬਰ ਹੈ। ਇਸਨੂੰ ਅਣਜਾਣ ਲੋਕਾਂ ਨੂੰ ਨਾ ਭੇਜੋ।",
+    },
+    "hinglish": {
+        "otp": "🔒 Isme OTP hai. Ise kabhi kisi ko mat bataiye.",
+        "pin": "🔒 Isme PIN hai. Ise kabhi kisi ko mat bataiye.",
+        "password": "🔒 Isme password hai. Ise turant badliye aur kisi ko mat bataiye.",
+        "cvv": "🔒 Isme card ka CVV hai. Ise kabhi kisi ko mat bataiye.",
+        "card": "🔒 Isme card number hai. Ise aage mat bhejiye, kisi ko mat bataiye.",
+        "bank_account": "🔒 Isme bank account number hai. Ise aage mat bhejiye.",
+        "aadhaar": "🔒 Isme Aadhaar number hai. Ise anjaan logon ko mat bhejiye.",
+        "pan": "🔒 Isme PAN number hai. Ise anjaan logon ko mat bhejiye.",
+    },
+}
+
+
+def privacy_note(kind: str, language: str | None) -> str | None:
+    return PRIVACY_NOTES[lang(language)].get(kind) or PRIVACY_NOTES["en"].get(kind)

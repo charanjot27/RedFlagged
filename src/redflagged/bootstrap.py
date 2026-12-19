@@ -28,17 +28,23 @@ from redflagged.application.ports import (
     DeepfakeDetector,
     DomainAge,
     Explainer,
+    FaceRecognizer,
     FactCheckSearch,
+    ImageText,
+    LanguageDetector,
+    MalwareScanStatus,
     Messenger,
+    PersonalDataFinder,
     SandboxRunner,
     Speaker,
     Store,
     TextModel,
+    Translator,
     Workflow,
 )
 from redflagged.application.reply import ReplyService
 from redflagged.config import Settings
-from redflagged.domain.items import CheckName
+from redflagged.domain.items import OPTIONAL_CHECKS, CheckName
 
 log = logging.getLogger(__name__)
 
@@ -58,6 +64,86 @@ class App:
     call_guard: Any
     workflow: Workflow
     extras: dict[str, Any] = field(default_factory=dict, repr=False)
+    #: Amazon Comprehend language detection, for entrypoints to call application.language.pick_language.
+    language_detector: LanguageDetector | None = None
+
+
+@dataclass
+class AwsAi:
+    """Amazon AI services in use. Every one is optional: None means the built-in behaviour."""
+
+    image_text: ImageText | None = None  # Amazon Textract
+    language: LanguageDetector | None = None  # Amazon Comprehend
+    personal_data: PersonalDataFinder | None = None  # Amazon Comprehend PII
+    translator: Translator | None = None  # Amazon Translate
+    faces: FaceRecognizer | None = None  # Amazon Rekognition
+    malware: MalwareScanStatus | None = None  # Amazon GuardDuty Malware Protection for S3
+
+
+def aws_ai_services(settings: Settings, client: Callable[[str], Any], malware_bucket: str = "") -> AwsAi:
+    """Builds the switched-on Amazon AI services. A service that cannot be set up is left out."""
+
+    def build(enabled: bool, what: str, builder: Callable[[], Any]) -> Any:
+        if not enabled:
+            return None
+        try:
+            return builder()
+        except Exception as exc:  # missing library or region problem: keep going without it
+            log.warning("%s disabled: %s", what, type(exc).__name__)
+            return None
+
+    def adapter(module: str, name: str, *args: Any) -> Any:
+        return _cls(f"redflagged.adapters.{module}", name)(*args)
+
+    comprehend = build(settings.comprehend_enabled, "Amazon Comprehend", lambda: client("comprehend"))
+    return AwsAi(
+        image_text=build(
+            settings.textract_enabled,
+            "Amazon Textract",
+            lambda: adapter("aws_textract", "TextractReader", client("textract")),
+        ),
+        language=None
+        if comprehend is None
+        else adapter("aws_comprehend", "ComprehendLanguageDetector", comprehend),
+        personal_data=None
+        if comprehend is None
+        else adapter("aws_comprehend", "ComprehendPersonalData", comprehend),
+        translator=build(
+            settings.translate_enabled,
+            "Amazon Translate",
+            lambda: adapter("aws_translate", "AwsTranslator", client("translate")),
+        ),
+        faces=build(
+            settings.rekognition_enabled,
+            "Amazon Rekognition",
+            lambda: adapter("aws_rekognition", "RekognitionFaces", client("rekognition")),
+        ),
+        malware=build(
+            settings.malware_scan_enabled and bool(malware_bucket),
+            "GuardDuty malware scan",
+            lambda: adapter("aws_guardduty", "S3MalwareScanStatus", client("s3"), malware_bucket),
+        ),
+    )
+
+
+def personal_data_finder(settings: Settings) -> PersonalDataFinder | None:
+    """Amazon Comprehend PII for redacting training data, when RF_USE_AWS_AI=1 (else rules only)."""
+    if not settings.use_aws_ai or not settings.comprehend_enabled:
+        return None
+    import boto3
+
+    return aws_ai_services(
+        settings, lambda name: boto3.client(name, region_name=settings.region)
+    ).personal_data
+
+
+def _screenshot_readers(*readers: ImageText | None) -> ImageText | None:
+    from redflagged.application.screenshot import FirstUsefulReader
+
+    usable = [r for r in readers if r is not None]
+    if not usable:
+        return None
+    return usable[0] if len(usable) == 1 else FirstUsefulReader(usable)
 
 
 @dataclass
@@ -73,6 +159,9 @@ class Dependencies:
     detector: DeepfakeDetector | None = None
     deepfake_trusted: bool = False
     photo_index_key: str = "photo-index/index.json"
+    faces: FaceRecognizer | None = None
+    malware: MalwareScanStatus | None = None
+    malware_wait_seconds: float = 60
 
 
 def _optional(builder: Callable[[], Any], what: str) -> Any:
@@ -159,7 +248,36 @@ def build_checks(deps: Dependencies) -> dict[CheckName, Check]:
             CheckName.TOOL,
             lambda: _cls("redflagged.application.checks.tool", "ToolCheck")(deps.runner, deps.blobs),
         )
+    if deps.faces is not None:
+        add(
+            CheckName.CELEB_ENDORSEMENT,
+            lambda: _cls("redflagged.application.checks.celebrity", "CelebEndorsementCheck")(
+                deps.blobs, deps.faces
+            ),
+        )
+    if deps.malware is not None:
+        add(
+            CheckName.MALWARE_SCAN,
+            lambda: _cls("redflagged.application.checks.malware", "MalwareScanCheck")(
+                deps.malware, wait_seconds=deps.malware_wait_seconds
+            ),
+        )
     return checks
+
+
+def enabled_optional_checks(checks: dict[CheckName, Check]) -> frozenset[CheckName]:
+    """Optional checks that were built; only these are ever routed (domain.items.checks_for)."""
+    return frozenset(name for name in OPTIONAL_CHECKS if name in checks)
+
+
+def _bedrock(settings: Settings, bedrock: Any) -> tuple[Explainer, ClaimExtractor]:
+    from redflagged.adapters.bedrock import BedrockClaimExtractor, BedrockExplainer
+
+    guard = (settings.bedrock_guardrail_id, settings.bedrock_guardrail_version)
+    return (
+        BedrockExplainer(bedrock, settings.bedrock_model_id, *guard),
+        BedrockClaimExtractor(bedrock, settings.bedrock_model_id, *guard),
+    )
 
 
 def model_version(text_model: TextModel, detector: DeepfakeDetector | None) -> str:
@@ -242,19 +360,21 @@ def build_local(
     explainer: Explainer | None = None
     speaker: Speaker | None = None
     claims: ClaimExtractor | None = None
-    if settings.bedrock_model_id or settings.polly_enabled:
+    ai = AwsAi()
+    if settings.bedrock_model_id or settings.polly_enabled or settings.use_aws_ai:
         import boto3
 
+        local_client: Callable[[str], Any] = lambda name: boto3.client(  # noqa: E731
+            name, region_name=settings.region
+        )
         if settings.bedrock_model_id:
-            from redflagged.adapters.bedrock import BedrockClaimExtractor, BedrockExplainer
-
-            bedrock = boto3.client("bedrock-runtime", region_name=settings.region)
-            explainer = BedrockExplainer(bedrock, settings.bedrock_model_id)
-            claims = BedrockClaimExtractor(bedrock, settings.bedrock_model_id)
+            explainer, claims = _bedrock(settings, local_client("bedrock-runtime"))
         if settings.polly_enabled:
             from redflagged.adapters.polly import PollySpeaker
 
-            speaker = PollySpeaker(boto3.client("polly", region_name=settings.region))
+            speaker = PollySpeaker(local_client("polly"))
+        if settings.use_aws_ai:  # files stay on this computer, so no S3 malware scan locally
+            ai = aws_ai_services(settings, local_client)
 
     deps = Dependencies(
         blobs=blobs,
@@ -263,6 +383,7 @@ def build_local(
         fact_search=fact_search,
         claims=claims,
         domain_age=domain_age,
+        faces=ai.faces,
     )
     checks = build_checks(deps)
     manager = Manager(checks)
@@ -279,11 +400,14 @@ def build_local(
     service = CheckItemService(
         store=store,
         workflow=workflow,
-        reply=ReplyService(explainer=explainer, speaker=speaker),
+        reply=ReplyService(explainer=explainer, speaker=speaker, translator=ai.translator),
         messenger=messenger,
         blobs=blobs,
         model_version=model_version(text_model, None),
-        screenshot_reader=_screenshot_reader(),
+        # On your own computer Tesseract reads first (it knows Hindi and Punjabi script); Textract helps.
+        screenshot_reader=_screenshot_readers(_screenshot_reader(), ai.image_text),
+        optional_checks=enabled_optional_checks(checks),
+        personal_data=ai.personal_data,
     )
     workflow.on_done = service.finish
 
@@ -300,6 +424,7 @@ def build_local(
             max_file_bytes=settings.max_file_mb * 1_048_576,
             checks_per_hour=settings.checks_per_hour,
             daily_budget=settings.daily_budget_checks,
+            language_detector=ai.language,
         )
     return App(
         settings=settings,
@@ -314,7 +439,8 @@ def build_local(
         conversation=conversation,
         call_guard=_call_guard(text_model),
         workflow=workflow,
-        extras={"bot": bot},
+        extras={"bot": bot, "aws_ai": ai},
+        language_detector=ai.language,
     )
 
 
@@ -376,11 +502,8 @@ def build_aws(settings: Settings) -> App:
     explainer: Explainer | None = None
     claims: ClaimExtractor | None = None
     if settings.bedrock_model_id:
-        from redflagged.adapters.bedrock import BedrockClaimExtractor, BedrockExplainer
-
-        bedrock = client("bedrock-runtime")
-        explainer = BedrockExplainer(bedrock, settings.bedrock_model_id)
-        claims = BedrockClaimExtractor(bedrock, settings.bedrock_model_id)
+        explainer, claims = _bedrock(settings, client("bedrock-runtime"))
+    ai = aws_ai_services(settings, client, malware_bucket=settings.blob_bucket)
     speaker: Speaker | None = None
     if settings.polly_enabled:
         from redflagged.adapters.polly import PollySpeaker
@@ -419,6 +542,9 @@ def build_aws(settings: Settings) -> App:
         domain_age=_optional(lambda: _cls("redflagged.adapters.rdap", "RdapDomainAge")(), "domain age"),
         detector=detector,
         deepfake_trusted=settings.deepfake_trusted,
+        faces=ai.faces,
+        malware=ai.malware,
+        malware_wait_seconds=settings.malware_scan_wait_seconds,
     )
     checks = build_checks(deps)
     manager = Manager(checks)
@@ -428,12 +554,14 @@ def build_aws(settings: Settings) -> App:
     service = CheckItemService(
         store=store,
         workflow=workflow,
-        reply=ReplyService(explainer=explainer, speaker=speaker),
+        reply=ReplyService(explainer=explainer, speaker=speaker, translator=ai.translator),
         messenger=bot,
         blobs=blobs,
         model_version=model_version(text_model, detector),
-        # Lambda has no Tesseract unless a layer adds it; without it screenshots are checked as photos.
-        screenshot_reader=_screenshot_reader(),
+        # Amazon Textract reads screenshots on Lambda; Tesseract helps with Hindi/Punjabi if a layer adds it.
+        screenshot_reader=_screenshot_readers(ai.image_text, _screenshot_reader()),
+        optional_checks=enabled_optional_checks(checks),
+        personal_data=ai.personal_data,
     )
     conversation = None
     if bot is not None:
@@ -447,6 +575,7 @@ def build_aws(settings: Settings) -> App:
             max_file_bytes=settings.max_file_mb * 1_048_576,
             checks_per_hour=settings.checks_per_hour,
             daily_budget=settings.daily_budget_checks,
+            language_detector=ai.language,
         )
     return App(
         settings=settings,
@@ -461,7 +590,13 @@ def build_aws(settings: Settings) -> App:
         conversation=conversation,
         call_guard=_call_guard(text_model),
         workflow=workflow,
-        extras={"telegram_secret": telegram_secret, "secret_cache": secret_cache, "runner": runner},
+        extras={
+            "telegram_secret": telegram_secret,
+            "secret_cache": secret_cache,
+            "runner": runner,
+            "aws_ai": ai,
+        },
+        language_detector=ai.language,
     )
 
 

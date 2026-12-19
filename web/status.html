@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Red Flagged - service status</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🚩%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><span class="logo" aria-hidden="true">🚩</span><span class="name">Red Flagged</span></a>
+</header>
+<main>
+  <h1>Is Red Flagged working?</h1>
+  <div id="overall" class="verdict unsure" role="status">Checking…</div>
+  <section class="panel">
+    <h2>Parts of the service</h2>
+    <ul id="parts" class="parts"></ul>
+    <p class="muted" id="version"></p>
+  </section>
+  <p class="muted">"Off" means that part is not set up on this server. Checks still work, and a part that
+    is off can only make an answer "Not sure", never "Nothing bad found".</p>
+</main>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="client.js"></script>
+<script src="status.js"></script>
+</body>
+</html>

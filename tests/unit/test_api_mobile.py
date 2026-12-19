@@ -130,3 +130,17 @@ def test_evidence_link_opens_read_only_without_the_key(tmp_path):
     assert call(app, "GET /v1/checks/{id}", path={"id": job}, query={"view": forged})[0] == 404
     expired = api.view_token(app, job, 1)
     assert call(app, "GET /v1/checks/{id}", path={"id": job}, query={"view": expired})[0] == 404
+
+
+def test_quick_link_check_is_address_only_and_fast(tmp_path):
+    app = make_app(tmp_path)
+    key = device(app)
+    status, body = call(
+        app, "GET /v1/links/quick", key, query={"url": "https://sbi-kyc-update.example/login"}
+    )
+    assert status == 200 and body["warn"] is True and body["completed"] is True
+    assert any("sbi" in s["reason"].lower() for s in body["signals"])
+    status, body = call(app, "GET /v1/links/quick", key, query={"url": "https://example.com/"})
+    assert status == 200 and body["warn"] is False
+    assert call(app, "GET /v1/links/quick", key, query={"url": "ftp://x"})[0] == 400
+    assert call(app, "GET /v1/links/quick", query={"url": "https://example.com/"})[0] == 401

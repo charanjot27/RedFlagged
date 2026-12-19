@@ -63,6 +63,18 @@ class Settings:
     fingerprint_key: str = ""
     factcheck_api_key: str = ""
 
+    # Amazon AI services (docs/aws-ai.md). On AWS they are on unless switched off; on your own
+    # computer they are used only with RF_USE_AWS_AI=1 (and AWS credentials).
+    use_aws_ai: bool = False
+    textract_enabled: bool = True
+    comprehend_enabled: bool = True
+    translate_enabled: bool = True
+    rekognition_enabled: bool = True
+    malware_scan_enabled: bool = False  # needs GuardDuty Malware Protection on the incoming bucket
+    malware_scan_wait_seconds: int = 60
+    bedrock_guardrail_id: str = ""
+    bedrock_guardrail_version: str = "DRAFT"
+
     # models
     bedrock_model_id: str = ""
     polly_enabled: bool = False
@@ -131,6 +143,15 @@ class Settings:
             telegram_webhook_secret=_env("TELEGRAM_WEBHOOK_SECRET"),
             fingerprint_key=_env("FINGERPRINT_KEY"),
             factcheck_api_key=_env("FACTCHECK_API_KEY"),
+            use_aws_ai=_env_bool("RF_USE_AWS_AI", False),
+            textract_enabled=_env_bool("TEXTRACT_ENABLED", True),
+            comprehend_enabled=_env_bool("COMPREHEND_ENABLED", True),
+            translate_enabled=_env_bool("TRANSLATE_ENABLED", True),
+            rekognition_enabled=_env_bool("REKOGNITION_ENABLED", True),
+            malware_scan_enabled=_env_bool("MALWARE_SCAN_ENABLED", False),
+            malware_scan_wait_seconds=_env_int("MALWARE_SCAN_WAIT_SECONDS", 60),
+            bedrock_guardrail_id=_env("BEDROCK_GUARDRAIL_ID"),
+            bedrock_guardrail_version=_env("BEDROCK_GUARDRAIL_VERSION", "DRAFT"),
             bedrock_model_id=_env("BEDROCK_MODEL_ID"),
             polly_enabled=_env_bool("POLLY_ENABLED", False),
             text_endpoint=_env("TEXT_ENDPOINT"),

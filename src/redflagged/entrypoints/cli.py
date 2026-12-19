@@ -278,7 +278,10 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
 def cmd_prepare_data(args: argparse.Namespace) -> int:
     """Remove personal details and exact duplicates from collected messages before labelling."""
     from redflagged.application.redaction import redact
+    from redflagged.bootstrap import personal_data_finder
     from redflagged.domain.fingerprint import tidy_text
+
+    finder = personal_data_finder(_settings(args))  # Amazon Comprehend PII when RF_USE_AWS_AI=1
 
     with Path(args.source).open(encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
@@ -290,7 +293,7 @@ def cmd_prepare_data(args: argparse.Namespace) -> int:
         kept: list[dict[str, str]] = []
         dropped = 0
         for row in reader:
-            row["text"] = redact(row.get("text") or "")
+            row["text"] = redact(row.get("text") or "", finder)
             key = tidy_text(row["text"])
             if not key or key in seen:
                 dropped += 1

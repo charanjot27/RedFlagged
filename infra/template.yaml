@@ -20,7 +20,43 @@ Parameters:
   BedrockModelId:
     Type: String
     Default: ""
-    Description: Optional Bedrock model or inference profile id for explanations (check it exists in this region)
+    Description: >-
+      Optional Bedrock model or inference profile id for explanations, e.g. apac.amazon.nova-lite-v1:0
+      (cross-region profile, works from Mumbai) or amazon.nova-lite-v1:0 if offered in this region.
+      Enable model access first. Empty = ready-written answers only.
+  BedrockGuardrailId:
+    Type: String
+    Default: ""
+    Description: Optional Bedrock Guardrail id applied to every explanation (docs/aws-ai.md).
+  BedrockGuardrailVersion:
+    Type: String
+    Default: DRAFT
+    Description: Guardrail version; use a published number (e.g. 1) in production.
+  TextractEnabled:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: Amazon Textract reads the words and links in screenshots.
+  ComprehendEnabled:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: Amazon Comprehend picks the reply language and finds personal data (privacy notes).
+  TranslateEnabled:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: Amazon Translate gives the reasons in Hindi and Punjabi.
+  RekognitionEnabled:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: Amazon Rekognition spots famous faces used to sell money offers.
+  MalwareScanEnabled:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: Amazon GuardDuty Malware Protection scans uploaded app and tool files (paid per GB).
   PollyEnabled:
     Type: String
     AllowedValues: ["true", "false"]
@@ -120,6 +156,12 @@ Conditions:
   HasTextEndpoint: !Not [!Equals [!Ref TextEndpointName, ""]]
   HasDeepfakeEndpoint: !Not [!Equals [!Ref DeepfakeEndpointName, ""]]
   PollyOn: !Equals [!Ref PollyEnabled, "true"]
+  TextractOn: !Equals [!Ref TextractEnabled, "true"]
+  ComprehendOn: !Equals [!Ref ComprehendEnabled, "true"]
+  TranslateOn: !Equals [!Ref TranslateEnabled, "true"]
+  RekognitionOn: !Equals [!Ref RekognitionEnabled, "true"]
+  MalwareScanOn: !Equals [!Ref MalwareScanEnabled, "true"]
+  GuardrailOn: !And [!Condition HasBedrock, !Not [!Equals [!Ref BedrockGuardrailId, ""]]]
 
 Globals:
   Function:
@@ -141,6 +183,13 @@ Globals:
         TELEGRAM_SECRET_ARN: !Ref TelegramSecretArn
         FACTCHECK_SECRET_ARN: !Ref FactCheckSecretArn
         BEDROCK_MODEL_ID: !Ref BedrockModelId
+        BEDROCK_GUARDRAIL_ID: !Ref BedrockGuardrailId
+        BEDROCK_GUARDRAIL_VERSION: !Ref BedrockGuardrailVersion
+        TEXTRACT_ENABLED: !Ref TextractEnabled
+        COMPREHEND_ENABLED: !Ref ComprehendEnabled
+        TRANSLATE_ENABLED: !Ref TranslateEnabled
+        REKOGNITION_ENABLED: !Ref RekognitionEnabled
+        MALWARE_SCAN_ENABLED: !Ref MalwareScanEnabled
         POLLY_ENABLED: !Ref PollyEnabled
         TEXT_ENDPOINT: !Ref TextEndpointName
         DEEPFAKE_ENDPOINT: !Ref DeepfakeEndpointName
@@ -280,6 +329,70 @@ Resources:
               - !Sub "arn:${AWS::Partition}:s3:::${IncomingBucket}/*"
             Condition: {Bool: {"aws:SecureTransport": "false"}}
 
+  # ---------------------------------------------------------------- malware scan (GuardDuty)
+  # GuardDuty Malware Protection for S3 scans every new file in incoming/ and tags it with the
+  # result; the malware_scan check reads that tag. Off by default (MalwareScanEnabled).
+  MalwareProtectionRole:
+    Type: AWS::IAM::Role
+    Condition: MalwareScanOn
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: malware-protection-plan.guardduty.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: malware-protection-for-incoming
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ManageScanEventRule
+                Effect: Allow
+                Action: [events:PutRule, events:DeleteRule, events:PutTargets, events:RemoveTargets]
+                Resource: !Sub "arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*"
+                Condition:
+                  StringLike: {"events:ManagedBy": malware-protection-plan.guardduty.amazonaws.com}
+              - Sid: ReadScanEventRule
+                Effect: Allow
+                Action: [events:DescribeRule, events:ListTargetsByRule]
+                Resource: !Sub "arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*"
+              - Sid: TagScannedFiles
+                Effect: Allow
+                Action: [s3:PutObjectTagging, s3:GetObjectTagging, s3:PutObjectVersionTagging, s3:GetObjectVersionTagging]
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${IncomingBucket}/*"
+              - Sid: BucketEvents
+                Effect: Allow
+                Action: [s3:PutBucketNotification, s3:GetBucketNotification, s3:ListBucket]
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${IncomingBucket}"
+              - Sid: ValidationObject
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${IncomingBucket}/malware-protection-resource-validation-object"
+              - Sid: ReadFilesToScan
+                Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion]
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${IncomingBucket}/*"
+              - Sid: DecryptFilesToScan
+                Effect: Allow
+                Action: [kms:GenerateDataKey, kms:Decrypt]
+                Resource: !GetAtt DataKey.Arn
+                Condition:
+                  StringLike: {"kms:ViaService": !Sub "s3.${AWS::Region}.amazonaws.com"}
+
+  MalwareProtectionPlan:
+    Type: AWS::GuardDuty::MalwareProtectionPlan
+    Condition: MalwareScanOn
+    Properties:
+      Role: !GetAtt MalwareProtectionRole.Arn
+      ProtectedResource:
+        S3Bucket:
+          BucketName: !Ref IncomingBucket
+          ObjectPrefixes: [incoming/]
+      Actions:
+        Tagging:
+          Status: ENABLED
+
   EvidenceBucketPolicy:
     Type: AWS::S3::BucketPolicy
     Properties:
@@ -357,6 +470,7 @@ Resources:
         - AllowOrigins: [!Ref WebOrigin]
           AllowMethods: [GET, POST]
           AllowHeaders: [content-type, x-api-key]
+          ExposeHeaders: [x-request-id]
           MaxAge: 600
         - !Ref AWS::NoValue
       AccessLogSettings:
@@ -417,6 +531,25 @@ Resources:
                   - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/*"
                   - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*"
               - !Ref AWS::NoValue
+            # Amazon AI services (docs/aws-ai.md). These APIs have no resource-level permissions.
+            - !If
+              - TextractOn
+              - {Effect: Allow, Action: textract:DetectDocumentText, Resource: "*"}
+              - !Ref AWS::NoValue
+            - !If
+              - ComprehendOn
+              - {Effect: Allow, Action: comprehend:DetectDominantLanguage, Resource: "*"}
+              - !Ref AWS::NoValue
+            - !If
+              - TranslateOn
+              - {Effect: Allow, Action: translate:TranslateText, Resource: "*"}
+              - !Ref AWS::NoValue
+            - !If
+              - GuardrailOn
+              - Effect: Allow
+                Action: bedrock:ApplyGuardrail
+                Resource: !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:guardrail/${BedrockGuardrailId}"
+              - !Ref AWS::NoValue
       Events:
         Work:
           Type: SQS
@@ -446,6 +579,18 @@ Resources:
             - Effect: Allow
               Action: transcribe:StartStreamTranscriptionWebSocket
               Resource: "*"
+            - !If
+              - TextractOn
+              - {Effect: Allow, Action: textract:DetectDocumentText, Resource: "*"}
+              - !Ref AWS::NoValue
+            - !If
+              - ComprehendOn
+              - {Effect: Allow, Action: comprehend:DetectDominantLanguage, Resource: "*"}
+              - !Ref AWS::NoValue
+            - !If
+              - TranslateOn
+              - {Effect: Allow, Action: translate:TranslateText, Resource: "*"}
+              - !Ref AWS::NoValue
       Events:
         PostCheck:
           Type: HttpApi
@@ -462,6 +607,12 @@ Resources:
         Devices:
           Type: HttpApi
           Properties: {ApiId: !Ref HttpApi, Path: /v1/devices, Method: POST}
+        QuickLink:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: /v1/links/quick, Method: GET}
+        Health:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: /v1/health, Method: GET}
         NumberLookup:
           Type: HttpApi
           Properties: {ApiId: !Ref HttpApi, Path: "/v1/numbers/{number}", Method: GET}
@@ -517,6 +668,22 @@ Resources:
                 Resource:
                   - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/*"
                   - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*"
+              - !Ref AWS::NoValue
+            - !If
+              - RekognitionOn
+              - {Effect: Allow, Action: rekognition:RecognizeCelebrities, Resource: "*"}
+              - !Ref AWS::NoValue
+            - !If
+              - MalwareScanOn
+              - Effect: Allow
+                Action: s3:GetObjectTagging
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${IncomingBucket}/incoming/*"
+              - !Ref AWS::NoValue
+            - !If
+              - GuardrailOn
+              - Effect: Allow
+                Action: bedrock:ApplyGuardrail
+                Resource: !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:guardrail/${BedrockGuardrailId}"
               - !Ref AWS::NoValue
 
   PrepareSandboxFunction:
@@ -581,6 +748,20 @@ Resources:
                 Resource:
                   - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/*"
                   - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*"
+              - !Ref AWS::NoValue
+            - !If
+              - ComprehendOn
+              - {Effect: Allow, Action: comprehend:DetectPiiEntities, Resource: "*"}
+              - !Ref AWS::NoValue
+            - !If
+              - TranslateOn
+              - {Effect: Allow, Action: translate:TranslateText, Resource: "*"}
+              - !Ref AWS::NoValue
+            - !If
+              - GuardrailOn
+              - Effect: Allow
+                Action: bedrock:ApplyGuardrail
+                Resource: !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:guardrail/${BedrockGuardrailId}"
               - !Ref AWS::NoValue
 
   FinishLogs:

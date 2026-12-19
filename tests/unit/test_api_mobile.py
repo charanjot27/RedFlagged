@@ -126,6 +126,7 @@ def test_evidence_link_opens_read_only_without_the_key(tmp_path):
     # the token is tied to this one check, and cannot be forged or reused after it expires
     _, other = call(app, "POST /v1/checks", key, {"type": "text", "text": "Lunch at 1?"})
     assert call(app, "GET /v1/checks/{id}", path={"id": other["job_id"]}, query={"view": token})[0] == 404
-    assert call(app, "GET /v1/checks/{id}", path={"id": job}, query={"view": token[:-1] + "0"})[0] == 404
+    forged = token[:-1] + ("1" if token[-1] == "0" else "0")  # always a different signature
+    assert call(app, "GET /v1/checks/{id}", path={"id": job}, query={"view": forged})[0] == 404
     expired = api.view_token(app, job, 1)
     assert call(app, "GET /v1/checks/{id}", path={"id": job}, query={"view": expired})[0] == 404

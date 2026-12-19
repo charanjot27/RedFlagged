@@ -53,6 +53,17 @@ class FakeServer(private val routes: Map<String, (Request) -> Pair<Int, String>>
                 },
                 "GET /v1/numbers/\\d+" to { _ -> 200 to """{"status":"X","reports":$reports,"warn_at":3}""" },
                 "POST /v1/numbers/\\d+/report" to { _ -> 202 to """{"reports":1}""" },
+                "POST /v1/calls/protect" to { _ ->
+                    201 to """{"session_id":"call_ab12","code":"482913","join_number":"+918000000000",
+                        "expires_in":600,"watch_token":"watch_tok","dial":"tel:+918000000000,,482913%23"}"""
+                },
+                "GET /v1/calls/protect/call_ab12/alerts" to { req ->
+                    if (req.query?.contains("since=0") == true) {
+                        200 to """{"status":"ACTIVE","next":1,"alerts":[{"seq":1,"level":"WARN","reason":"The caller is asking for your OTP. Do not tell it."}]}"""
+                    } else {
+                        200 to """{"status":"ENDED","next":1,"alerts":[]}"""
+                    }
+                },
             ),
         )
     }

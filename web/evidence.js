@@ -20,7 +20,30 @@
     e.preventDefault();
     load($("job").value.trim(), $("key").value.trim()).catch((err) => { $("status").textContent = err.message; });
   });
-  if ($("job").value && $("key").value) $("lookup").requestSubmit();
+  // A read-only link from an app ("See evidence"): no key needed, the form is not shown.
+  const view = params.get("view");
+  if (params.get("job") && view) {
+    $("lookup").hidden = true;
+    loadWithView(params.get("job"), view).catch((err) => { $("status").textContent = err.message; });
+  } else if ($("job").value && $("key").value) {
+    $("lookup").requestSubmit();
+  }
+
+  async function loadWithView(job, token) {
+    $("status").textContent = "Loading…";
+    const url = (cfg.apiBase || "") + "/v1/checks/" + encodeURIComponent(job) + "?view=" + encodeURIComponent(token);
+    const resp = await fetch(url);
+    if (resp.status === 404) throw new Error("This evidence link has expired. Open the check again from the app.");
+    if (!resp.ok) throw new Error("Could not load (" + resp.status + ").");
+    const data = await resp.json();
+    if (data.status !== "DONE" || !data.outcome) {
+      $("status").textContent = "Still checking… this page will refresh.";
+      setTimeout(() => loadWithView(job, token).catch(() => {}), 3000);
+      return;
+    }
+    $("status").textContent = "";
+    render(data);
+  }
 
   function el(tag, text, cls) {
     const node = document.createElement(tag);

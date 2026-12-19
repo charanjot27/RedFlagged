@@ -1,0 +1,44 @@
+name: extension
+
+on:
+  pull_request:
+    paths: ["extension/**", ".github/workflows/extension.yml"]
+  push:
+    branches: [main]
+    paths: ["extension/**", ".github/workflows/extension.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Logic tests
+        working-directory: extension
+        run: node --test tests/*.test.js
+      - name: Install the Red Flagged server and Chromium
+        run: |
+          pip install -e . pytest playwright
+          python -m playwright install --with-deps chromium
+      - name: Browser tests (real Chromium with the extension, real local server)
+        run: xvfb-run -a python -m pytest extension/tests -q
+      - name: Package for Chrome/Edge/Brave and Firefox
+        working-directory: extension
+        run: ./scripts/package.sh
+      - name: Check the Firefox package
+        working-directory: extension
+        run: |
+          mkdir -p /tmp/ff && unzip -q dist/redflagged-firefox.zip -d /tmp/ff
+          npx -y web-ext lint --source-dir /tmp/ff --self-hosted
+      - uses: actions/upload-artifact@v4
+        with:
+          name: redflagged-extension
+          path: extension/dist/*.zip

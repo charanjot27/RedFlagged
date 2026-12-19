@@ -64,4 +64,21 @@
     <string name="call_live_title">Live warnings during the call</string>
     <string name="call_live_text">Phones do not let apps listen to calls. Put the call on speaker and open this page on a second phone or computer to get live warnings:</string>
     <string name="report_this_number">Report this number as a scam</string>
+    <string name="call_action_add">Add Red Flagged</string>
+    <string name="protect_add_button">🛡️ Add Red Flagged to this call</string>
+    <string name="protect_title">Add Red Flagged to this call</string>
+    <string name="protect_getting_code">Getting your one-time code…</string>
+    <string name="protect_steps">1. Tap the button below: your phone dials Red Flagged and types the code for you.\n2. On the call screen, tap Add call first if needed, then Call.\n3. When Red Flagged answers, tap Merge.\n\nWarnings will pop up on your screen during the call.</string>
+    <string name="protect_code">Your code: %1$s</string>
+    <string name="protect_consent">Everyone on the call will hear that it is being checked for fraud. Audio is not recorded. Protection ends after 60 minutes.</string>
+    <string name="protect_call_button">📞 Call Red Flagged now</string>
+    <string name="protect_not_available">Call protection is not set up on this server yet.</string>
+    <string name="protect_failed">⚠️ Could not start call protection. Never share an OTP or PIN on a call.</string>
+    <string name="protect_on_title">🛡️ Red Flagged is checking this call</string>
+    <string name="protect_on_text">Warnings will appear here. Tap Stop when the call ends.</string>
+    <string name="protect_stop">Stop</string>
+    <string name="call_live_warn_title">🚩 WARNING: likely a scam</string>
+    <string name="call_live_watch_title">⚠️ Be careful</string>
+    <string name="channel_protected">Protected calls</string>
+    <string name="channel_protected_desc">Live warnings while Red Flagged checks a call</string>
 </resources>

@@ -1,0 +1,9 @@
+{
+  "name": "redflagged-extension",
+  "private": true,
+  "type": "module",
+  "description": "Lets `node --test` load the extension's ES modules. Not part of the packaged extension.",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

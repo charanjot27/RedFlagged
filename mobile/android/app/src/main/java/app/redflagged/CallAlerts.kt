@@ -55,6 +55,9 @@ object CallAlerts {
                     Notification.Action.Builder(null, app.getString(R.string.call_action_protect), protectScreen(app, number))
                         .build(),
                 )
+                .addAction(
+                    Notification.Action.Builder(null, app.getString(R.string.call_action_add), addToCall(app)).build(),
+                )
                 .addAction(action(app, ACTION_REPORT, number, R.string.call_action_report))
                 .build()
             post(app, notification)
@@ -104,6 +107,14 @@ object CallAlerts {
         )
         return Notification.Action.Builder(null, context.getString(label), pending).build()
     }
+
+    /** Opens "Add Red Flagged to the call" (a one-time code, then the dialer). */
+    private fun addToCall(context: Context): PendingIntent = PendingIntent.getActivity(
+        context,
+        2,
+        Intent(context, ProtectCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     private fun protectScreen(context: Context, number: String): PendingIntent {
         val intent = Intent(context, CallProtectActivity::class.java)

@@ -79,3 +79,53 @@ def test_result_includes_the_ready_made_answer_in_the_asked_language(tmp_path):
     assert status == 200
     assert result["reply"].startswith(("🚩", "⚠️", "✅"))
     assert "पक्का नहीं" in result["reply"] or "ख़तरा" in result["reply"]
+
+
+def test_call_protection_ticket_and_alerts(tmp_path):
+    from redflagged.bootstrap import call_protection
+
+    app = make_app(tmp_path, join_number="+918000000000")
+    key = device(app)
+    assert call(app, "POST /v1/calls/protect")[0] == 401
+    status, ticket = call(app, "POST /v1/calls/protect", key)
+    assert status == 201
+    assert ticket["join_number"] == "+918000000000" and len(ticket["code"]) == 6
+    assert ticket["dial"] == f"tel:+918000000000,,{ticket['code']}%23"
+
+    protection = call_protection(app)
+    session = protection.redeem(ticket["code"])
+    protection.on_sentence(session, "Please read me the OTP you just got")
+
+    route = "GET /v1/calls/protect/{id}/alerts"
+    path = {"id": ticket["session_id"]}
+    status, alerts = call(app, route, path=path, query={"token": ticket["watch_token"]})
+    assert status == 200 and alerts["status"] == "ACTIVE"
+    assert alerts["alerts"][0]["level"] == "WARN"
+    status, later = call(app, route, path=path, query={"token": ticket["watch_token"], "since": "1"})
+    assert later["alerts"] == []
+    assert call(app, route, path=path, query={"token": "nope"})[0] == 404
+
+
+def test_call_protection_needs_a_join_number(tmp_path):
+    app = make_app(tmp_path)
+    assert call(app, "POST /v1/calls/protect", device(app))[0] == 503
+
+
+def test_evidence_link_opens_read_only_without_the_key(tmp_path):
+    app = make_app(tmp_path)
+    key = device(app)
+    _, body = call(app, "POST /v1/checks", key, {"type": "text", "text": "Share the OTP you got now"})
+    job = body["job_id"]
+    _, result = call(app, "GET /v1/checks/{id}", key, path={"id": job})
+    path = result["evidence_path"]
+    assert path.startswith(f"evidence.html?job={job}&view=")
+    token = path.split("view=", 1)[1]
+
+    status, viewed = call(app, "GET /v1/checks/{id}", path={"id": job}, query={"view": token})
+    assert status == 200 and viewed["outcome"]["verdict"] == result["outcome"]["verdict"]
+    # the token is tied to this one check, and cannot be forged or reused after it expires
+    _, other = call(app, "POST /v1/checks", key, {"type": "text", "text": "Lunch at 1?"})
+    assert call(app, "GET /v1/checks/{id}", path={"id": other["job_id"]}, query={"view": token})[0] == 404
+    assert call(app, "GET /v1/checks/{id}", path={"id": job}, query={"view": token[:-1] + "0"})[0] == 404
+    expired = api.view_token(app, job, 1)
+    assert call(app, "GET /v1/checks/{id}", path={"id": job}, query={"view": expired})[0] == 404

@@ -201,6 +201,12 @@ class PhotoIndex(Protocol):
     def image(self, photo: IndexedPhoto) -> bytes: ...
 
 
+class ImageText(Protocol):
+    """Reads the words in a picture (OCR), e.g. a screenshot of a forwarded message."""
+
+    def read(self, image: bytes) -> str: ...
+
+
 class ImageEmbedder(Protocol):
     def embed(self, image: bytes) -> list[float]: ...
 

@@ -1,0 +1,39 @@
+/* Inside our shadow root only: the site's styles cannot reach it, and it cannot reach the site. */
+:host { all: initial; }
+* { box-sizing: border-box; font-family: system-ui, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Gurmukhi", sans-serif; }
+[hidden] { display: none !important; }
+.flag {
+  position: fixed; width: 32px; height: 32px; border-radius: 50%; border: 2px solid #b3261e;
+  background: #fff; font-size: 16px; line-height: 1; cursor: pointer; padding: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.flag:hover, .flag:focus-visible { background: #fde7e4; outline: 3px solid #2b4acb; outline-offset: 2px; }
+.card {
+  position: fixed; border-radius: 12px; padding: 12px 14px; background: #fff; color: #1d1d1f;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3); border-left: 6px solid #8a5a00; font-size: 15px; line-height: 1.45;
+  max-height: 70vh; overflow-y: auto;
+}
+.card.danger { border-left-color: #b3261e; }
+.card.danger .headline { color: #b3261e; }
+.card.unsure .headline { color: #8a5a00; }
+.card.ok { border-left-color: #1f6f43; }
+.card.ok .headline { color: #1f6f43; }
+.bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.brand { font-size: 13px; color: #5b5b66; }
+.close { border: 0; background: transparent; font-size: 22px; line-height: 1; cursor: pointer; color: #5b5b66; padding: 2px 6px; }
+.close:focus-visible, .off:focus-visible, .evidence:focus-visible { outline: 3px solid #2b4acb; outline-offset: 2px; }
+.headline { font-weight: 700; margin: 4px 0 8px; font-size: 16px; }
+.reply { white-space: pre-wrap; margin: 0 0 10px; }
+.status { margin: 4px 0; color: #5b5b66; }
+.actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+.evidence { color: #2b4acb; }
+.off { border: 0; background: transparent; color: #5b5b66; text-decoration: underline; cursor: pointer; font-size: 13px; padding: 0; }
+@media (prefers-color-scheme: dark) {
+  .card { background: #1f1f24; color: #f2f2f4; }
+  .flag { background: #1f1f24; }
+  .brand, .status, .off, .close { color: #a8a8b3; }
+  .card.danger .headline { color: #ff8a80; }
+  .card.unsure .headline { color: #ffcc66; }
+  .card.ok .headline { color: #7ddca0; }
+  .evidence { color: #9fb2ff; }
+}

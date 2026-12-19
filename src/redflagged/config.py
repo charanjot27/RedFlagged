@@ -7,7 +7,13 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 _SECRET_FIELDS = frozenset(
-    {"telegram_bot_token", "telegram_webhook_secret", "fingerprint_key", "factcheck_api_key"}
+    {
+        "telegram_bot_token",
+        "telegram_webhook_secret",
+        "fingerprint_key",
+        "factcheck_api_key",
+        "twilio_auth_token",
+    }
 )
 
 
@@ -73,6 +79,16 @@ class Settings:
     sandbox_security_groups: tuple[str, ...] = ()
     sandbox_use_docker: bool = False
 
+    # "Add Red Flagged to the call" (docs/calls.md)
+    join_number: str = ""  # the Red Flagged phone number users add to a call, e.g. +918000000000
+    telephony_public_url: str = ""  # https base Twilio calls for webhooks, e.g. https://calls.example.com
+    telephony_public_wss: str = (
+        ""  # wss URL Twilio streams audio to, e.g. wss://calls.example.com/telephony/stream
+    )
+    twilio_auth_token: str = ""
+    twilio_secret_arn: str = ""  # Secrets Manager JSON {"auth_token": "..."}
+    call_languages: tuple[str, ...] = ("hi-IN", "en-IN")  # hi-IN also follows Hinglish
+
     # limits
     max_file_mb: int = 20  # Telegram bots can download files up to 20 MB with getFile
     checks_per_hour: int = 20
@@ -132,4 +148,10 @@ class Settings:
             daily_budget_checks=_env_int("DAILY_BUDGET_CHECKS", 5000),
             api_checks_per_minute=_env_int("API_CHECKS_PER_MINUTE", 60),
             call_session_secret=_env("CALL_SESSION_SECRET"),
+            join_number=_env("RF_JOIN_NUMBER"),
+            telephony_public_url=_env("TELEPHONY_PUBLIC_URL").rstrip("/"),
+            telephony_public_wss=_env("TELEPHONY_PUBLIC_WSS"),
+            twilio_auth_token=_env("TWILIO_AUTH_TOKEN"),
+            twilio_secret_arn=_env("TWILIO_SECRET_ARN"),
+            call_languages=_env_list("CALL_LANGUAGES") or ("hi-IN", "en-IN"),
         )

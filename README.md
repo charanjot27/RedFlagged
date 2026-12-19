@@ -83,8 +83,19 @@ Local data (memory, blobs, evidence videos) goes in `.redflagged/`; set `LOCAL_D
 If your network only reaches the internet through a proxy, set `RF_PROXY=http://host:port` so the
 throwaway browser can open links.
 
-Android app (keyboard with a 🚩 key, Share → Red Flagged, "Check with Red Flagged" in the copy
-menu, and unknown-caller warnings): see [mobile/android/README.md](mobile/android/README.md).
+The 🚩 button on every device:
+
+| Where | What | Guide |
+|---|---|---|
+| Android | 🚩 keyboard, Share, copy menu, unknown-caller warnings | [mobile/android/README.md](mobile/android/README.md) |
+| iPhone | 🚩 keyboard and Share | [mobile/ios/README.md](mobile/ios/README.md) |
+| Chrome, Edge, Brave, Firefox | 🚩 next to selected text and links, right-click → Check | [extension/README.md](extension/README.md) |
+| Mac, Windows, Linux | menu-bar/tray app: copy, press ⌘/Ctrl+Shift+R | [desktop/README.md](desktop/README.md) |
+| Any browser | web page at `/` | below |
+
+Calls: no app can listen to a call on the same phone. "Add Red Flagged to the call" merges a Red
+Flagged number into the call (with an announcement), and warnings appear on the phone:
+[docs/calls.md](docs/calls.md). It is off until a Twilio number is connected.
 
 Screenshots: install Tesseract (macOS `brew install tesseract tesseract-lang`, Ubuntu
 `apt-get install tesseract-ocr tesseract-ocr-hin tesseract-ocr-pan`) and Red Flagged reads the words

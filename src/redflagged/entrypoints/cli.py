@@ -339,6 +339,17 @@ def cmd_index_photos(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def cmd_telephony(args: argparse.Namespace) -> int:
+    """The Red Flagged phone line for 'Add Red Flagged to the call' (docs/calls.md)."""
+    try:
+        from redflagged.entrypoints.telephony_server import serve
+    except ImportError:
+        print('Install the phone-line extras first: pip install -e ".[telephony]"', file=sys.stderr)
+        return 2
+    serve(host=args.host, port=args.port)
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="redflagged", description="Red Flagged: we open it before you do.")
     p.add_argument("--data-dir", help="local data folder (default .redflagged)")
@@ -395,6 +406,11 @@ def parser() -> argparse.ArgumentParser:
     )
     e.add_argument("--json", action="store_true")
     e.set_defaults(fn=cmd_evaluate)
+
+    t = sub.add_parser("telephony", help="phone line for 'Add Red Flagged to the call' (docs/calls.md)")
+    t.add_argument("--host", default="127.0.0.1")
+    t.add_argument("--port", type=int, default=8093)
+    t.set_defaults(fn=cmd_telephony)
 
     d = sub.add_parser("prepare-data", help="remove personal details and duplicates from collected messages")
     d.add_argument("source", help="CSV with a 'text' column")

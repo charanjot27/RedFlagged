@@ -1,0 +1,83 @@
+{
+  "extName": {
+    "message": "Red Flagged"
+  },
+  "extDescription": {
+    "message": "We open it before you do. Check a message, link or picture with one click before you trust it."
+  },
+  "menuCheck": {
+    "message": "Check with Red Flagged"
+  },
+  "buttonCheck": {
+    "message": "Check with Red Flagged"
+  },
+  "checking": {
+    "message": "Checking… we are opening it so you don't have to."
+  },
+  "failure": {
+    "message": "⚠️ Not sure. We could not check this right now. Please don't trust it yet."
+  },
+  "seeEvidence": {
+    "message": "See evidence"
+  },
+  "close": {
+    "message": "Close"
+  },
+  "turnOffSite": {
+    "message": "Turn off 🚩 on this site"
+  },
+  "consentTitle": {
+    "message": "Before you start"
+  },
+  "consentIntro": {
+    "message": "Red Flagged checks only what you choose: when you click 🚩 or \"Check with Red Flagged\", that text, link or picture is sent to the Red Flagged server."
+  },
+  "consentKeep": {
+    "message": "We keep a fingerprint of the item and our answer for up to 30 days. The original is deleted within 24 hours. Nothing is checked automatically, and we never read your pages on our own."
+  },
+  "consentNever": {
+    "message": "We never say \"safe\". \"Nothing bad found\" means our checks found nothing, not that it cannot harm you."
+  },
+  "agree": {
+    "message": "I agree"
+  },
+  "ready": {
+    "message": "You're ready. Select any text or point at a link, then click 🚩. You can also right-click and choose \"Check with Red Flagged\"."
+  },
+  "popupPaste": {
+    "message": "Paste a message or link"
+  },
+  "popupCheck": {
+    "message": "🚩 Check it"
+  },
+  "popupLanguage": {
+    "message": "Answer in"
+  },
+  "popupServer": {
+    "message": "Server address"
+  },
+  "popupSave": {
+    "message": "Save"
+  },
+  "popupSaved": {
+    "message": "Saved"
+  },
+  "popupFloating": {
+    "message": "Show 🚩 next to text and links"
+  },
+  "popupThisSite": {
+    "message": "On this site"
+  },
+  "popupRecent": {
+    "message": "Recent answers"
+  },
+  "popupNoRecent": {
+    "message": "No checks yet."
+  },
+  "popupNeedConsent": {
+    "message": "Please agree to the terms first."
+  },
+  "popupEmpty": {
+    "message": "Paste a message or link first."
+  }
+}

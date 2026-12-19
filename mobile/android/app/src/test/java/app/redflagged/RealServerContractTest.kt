@@ -45,5 +45,18 @@ class RealServerContractTest {
         api.reportCaller(number)
         api.reportCaller(number) // the same device counts once
         assertEquals(1, api.caller(number).reports)
+
+        // "Add Red Flagged to the call": a ticket when the server has a join number, else a clear 503.
+        val ticket = try {
+            api.protectCall()
+        } catch (e: Api.ApiException) {
+            assertEquals(503, e.status)
+            return
+        }
+        assertEquals(6, ticket.code.length)
+        assertTrue(ticket.dial.startsWith("tel:" + ticket.joinNumber + ",,"))
+        val warnings = api.callWarnings(ticket.sessionId, ticket.watchToken, 0)
+        assertEquals("WAITING", warnings.status)
+        assertTrue(warnings.warnings.isEmpty())
     }
 }

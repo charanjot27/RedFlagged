@@ -13,6 +13,7 @@ class CallProtectActivity : Activity() {
         val number = Logic.phoneDigits(intent.getStringExtra(CallAlerts.EXTRA_NUMBER))
         val ui = Ui(this)
         ui.title(getString(R.string.call_mode_screen_title))
+        ui.button(getString(R.string.protect_add_button)) { startActivity(ProtectCallActivity.intent(this)) }
         ui.body(getString(R.string.call_checklist))
         ui.heading(getString(R.string.call_callback))
 

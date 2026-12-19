@@ -1,0 +1,133 @@
+# XcodeGen project: `brew install xcodegen && xcodegen`, then open RedFlagged.xcodeproj.
+name: RedFlagged
+options:
+  bundleIdPrefix: app.redflagged
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""            # pick your own team in Xcode (a free Apple ID works for testing)
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    # Where the keyboard and share extensions talk to Red Flagged until the app shares its settings.
+    # For a server on your Mac use its Wi-Fi address, e.g. http://192.168.1.20:8080
+    RF_DEFAULT_SERVER: "http://127.0.0.1:8080"
+
+targets:
+  RedFlaggedCore:
+    type: framework
+    platform: iOS
+    sources:
+      - RedFlaggedCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.redflagged.core
+        GENERATE_INFOPLIST_FILE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+    scheme:
+      testTargets:
+        - RedFlaggedCoreTests
+      gatherCoverageData: false
+
+  RedFlaggedCoreTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - RedFlaggedCoreTests
+    dependencies:
+      - target: RedFlaggedCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.redflagged.coretests
+        GENERATE_INFOPLIST_FILE: YES
+
+  RedFlagged:
+    type: application
+    platform: iOS
+    sources:
+      - RedFlagged
+    dependencies:
+      - target: RedFlaggedCore
+      - target: RedFlaggedKeyboard
+      - target: RedFlaggedShare
+    info:
+      path: RedFlagged/Info.plist
+      properties:
+        CFBundleDisplayName: Red Flagged
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        RFDefaultServer: $(RF_DEFAULT_SERVER)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true   # only addresses on your own network; the app requires https elsewhere
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.redflagged
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+    # With a paid Apple developer account, uncomment to share settings between the app and extensions
+    # (free accounts cannot use App Groups). Do the same for both extensions.
+    # entitlements:
+    #   path: RedFlagged/RedFlagged.entitlements
+    #   properties:
+    #     com.apple.security.application-groups: [group.app.redflagged]
+    scheme: {}
+
+  RedFlaggedKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - RedFlaggedKeyboard
+    dependencies:
+      - target: RedFlaggedCore
+        embed: false
+    info:
+      path: RedFlaggedKeyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Red Flagged
+        RFDefaultServer: $(RF_DEFAULT_SERVER)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-US
+            RequestsOpenAccess: true      # network needs "Allow Full Access"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.redflagged.keyboard
+
+  RedFlaggedShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - RedFlaggedShare
+    dependencies:
+      - target: RedFlaggedCore
+        embed: false
+    info:
+      path: RedFlaggedShare/Info.plist
+      properties:
+        CFBundleDisplayName: Red Flagged
+        RFDefaultServer: $(RF_DEFAULT_SERVER)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 1
+              NSExtensionActivationSupportsMovieWithMaxCount: 1
+              NSExtensionActivationSupportsFileWithMaxCount: 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.redflagged.share

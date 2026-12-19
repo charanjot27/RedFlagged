@@ -480,3 +480,16 @@ def app_from_env() -> App:
 def reset_app() -> None:
     global _APP
     _APP = None
+
+
+def call_protection(app: App) -> Any:
+    """'Add Red Flagged to the call' for this app's store and call guard (docs/calls.md)."""
+    import hashlib
+    import hmac
+
+    from redflagged.application.call_protection import CallProtection
+
+    secret = hmac.new(app.fingerprint_key, b"call-protection", hashlib.sha256).digest()
+    return CallProtection(
+        store=app.store, guard=app.call_guard, join_number=app.settings.join_number, secret=secret
+    )

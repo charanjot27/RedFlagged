@@ -123,7 +123,7 @@
       figure.append(video, caption);
       media.appendChild(figure);
     }
-    $("evidence").href = "evidence.html?job=" + encodeURIComponent(jobId);
+    $("evidence").href = (data && data.evidence_path) || "evidence.html?job=" + encodeURIComponent(jobId);
     sessionStorage.setItem("redflagged-key", localStorage.getItem("redflagged-key") || "");
     $("result").hidden = false;
     $("result").scrollIntoView({ behavior: "smooth", block: "start" });

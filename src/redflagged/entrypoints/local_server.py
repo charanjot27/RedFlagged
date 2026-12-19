@@ -30,6 +30,12 @@ _ROUTES = [
     ("POST", re.compile(r"^/v1/checks/(?P<id>[A-Za-z0-9_\-]+)/feedback$"), "POST /v1/checks/{id}/feedback"),
     ("POST", re.compile(r"^/v1/calls/session$"), "POST /v1/calls/session"),
     ("POST", re.compile(r"^/v1/devices$"), "POST /v1/devices"),
+    ("POST", re.compile(r"^/v1/calls/protect$"), "POST /v1/calls/protect"),
+    (
+        "GET",
+        re.compile(r"^/v1/calls/protect/(?P<id>call_[a-f0-9]+)/alerts$"),
+        "GET /v1/calls/protect/{id}/alerts",
+    ),
     ("GET", re.compile(r"^/v1/numbers/(?P<number>[0-9+]+)$"), "GET /v1/numbers/{number}"),
     ("POST", re.compile(r"^/v1/numbers/(?P<number>[0-9+]+)/report$"), "POST /v1/numbers/{number}/report"),
 ]

@@ -49,7 +49,7 @@ jobs:
       - name: Start a local Red Flagged server for the contract test
         run: |
           pip install -e .
-          LOCAL_STORE=memory LOCAL_DATA_DIR="$RUNNER_TEMP/rf" redflagged serve --port 8765 &
+          RF_JOIN_NUMBER=+918000000000 LOCAL_STORE=memory LOCAL_DATA_DIR="$RUNNER_TEMP/rf" redflagged serve --port 8765 &
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:8765/call.html >/dev/null && break; sleep 1; done
       - name: Build, lint and test the app
         working-directory: mobile/android

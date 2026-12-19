@@ -1,0 +1,83 @@
+{
+  "extName": {
+    "message": "Red Flagged"
+  },
+  "extDescription": {
+    "message": "हम खोलते हैं, ताकि आपको न खोलना पड़े। भरोसा करने से पहले किसी भी मैसेज, लिंक या फ़ोटो को एक क्लिक में जाँचें।"
+  },
+  "menuCheck": {
+    "message": "Red Flagged से जाँचें"
+  },
+  "buttonCheck": {
+    "message": "Red Flagged से जाँचें"
+  },
+  "checking": {
+    "message": "जाँच हो रही है… हम इसे खोलकर देख रहे हैं ताकि आपको न खोलना पड़े।"
+  },
+  "failure": {
+    "message": "⚠️ पक्का नहीं। हम अभी इसकी जाँच नहीं कर सके। अभी इस पर भरोसा न करें।"
+  },
+  "seeEvidence": {
+    "message": "सबूत देखें"
+  },
+  "close": {
+    "message": "बंद करें"
+  },
+  "turnOffSite": {
+    "message": "इस साइट पर 🚩 बंद करें"
+  },
+  "consentTitle": {
+    "message": "शुरू करने से पहले"
+  },
+  "consentIntro": {
+    "message": "Red Flagged वही जाँचता है जो आप चुनते हैं: जब आप 🚩 या \"Red Flagged से जाँचें\" दबाते हैं, तब वह टेक्स्ट, लिंक या फ़ोटो Red Flagged सर्वर पर भेजा जाता है।"
+  },
+  "consentKeep": {
+    "message": "हम आइटम की पहचान और हमारा जवाब 30 दिन तक रखते हैं। मूल सामग्री 24 घंटे में मिटा दी जाती है। कुछ भी अपने-आप नहीं जाँचा जाता, और हम आपके पेज खुद नहीं पढ़ते।"
+  },
+  "consentNever": {
+    "message": "हम कभी \"सुरक्षित\" नहीं कहते। \"कुछ बुरा नहीं मिला\" का मतलब है कि हमारी जाँच में कुछ नहीं मिला, यह नहीं कि यह नुकसान नहीं कर सकता।"
+  },
+  "agree": {
+    "message": "मैं सहमत हूँ"
+  },
+  "ready": {
+    "message": "आप तैयार हैं। कोई भी टेक्स्ट चुनें या किसी लिंक पर माउस ले जाएँ, फिर 🚩 दबाएँ। आप राइट-क्लिक करके \"Red Flagged से जाँचें\" भी चुन सकते हैं।"
+  },
+  "popupPaste": {
+    "message": "मैसेज या लिंक पेस्ट करें"
+  },
+  "popupCheck": {
+    "message": "🚩 जाँचें"
+  },
+  "popupLanguage": {
+    "message": "जवाब की भाषा"
+  },
+  "popupServer": {
+    "message": "सर्वर का पता"
+  },
+  "popupSave": {
+    "message": "सेव करें"
+  },
+  "popupSaved": {
+    "message": "सेव हो गया"
+  },
+  "popupFloating": {
+    "message": "टेक्स्ट और लिंक के पास 🚩 दिखाएँ"
+  },
+  "popupThisSite": {
+    "message": "इस साइट पर"
+  },
+  "popupRecent": {
+    "message": "हाल के जवाब"
+  },
+  "popupNoRecent": {
+    "message": "अभी कोई जाँच नहीं।"
+  },
+  "popupNeedConsent": {
+    "message": "कृपया पहले शर्तों से सहमत हों।"
+  },
+  "popupEmpty": {
+    "message": "पहले कोई मैसेज या लिंक पेस्ट करें।"
+  }
+}

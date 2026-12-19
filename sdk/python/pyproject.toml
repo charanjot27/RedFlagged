@@ -7,7 +7,7 @@ name = "redflagged-shield"
 version = "0.1.0"
 description = "Add one line, see what your app is about to leak: warns or blocks secrets and personal data in outgoing requests. Plus an MCP server for AI agents."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 license = { text = "Proprietary" }
 dependencies = []
 keywords = ["security", "secrets", "dlp", "privacy", "mcp", "aadhaar", "pan"]
@@ -39,7 +39,7 @@ pythonpath = ["src", "."]
 
 [tool.ruff]
 line-length = 110
-target-version = "py39"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "S", "SIM", "RUF"]

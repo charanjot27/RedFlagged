@@ -32,6 +32,8 @@ DEFAULT_TIMEOUTS: dict[CheckName, float] = {
     CheckName.DEEPFAKE: 120,
     CheckName.TOOL: 180,
     CheckName.TOOL_TEXT: 30,
+    CheckName.CELEB_ENDORSEMENT: 30,
+    CheckName.MALWARE_SCAN: 75,
 }
 
 

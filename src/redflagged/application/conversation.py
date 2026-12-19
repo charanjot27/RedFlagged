@@ -15,7 +15,15 @@ from typing import Any
 
 from redflagged.application import wording
 from redflagged.application.check_item import ChatRef, CheckItemService
-from redflagged.application.ports import BlobStore, FileSource, FileTooLarge, Messenger, Store
+from redflagged.application.language import pick_language
+from redflagged.application.ports import (
+    BlobStore,
+    FileSource,
+    FileTooLarge,
+    LanguageDetector,
+    Messenger,
+    Store,
+)
 from redflagged.domain.fingerprint import (
     file_fingerprint,
     keyed_hash,
@@ -74,6 +82,7 @@ class Conversation:
     checks_per_hour: int = 20
     daily_budget: int = 5000
     clock: Callable[[], float] = time.time
+    language_detector: LanguageDetector | None = None
 
     # -- entry ----------------------------------------------------------------------------
 
@@ -91,7 +100,12 @@ class Conversation:
         user_id = str((msg.get("from") or {}).get("id") or chat.get("id"))
         chat_id = str(chat["id"])
         profile = self.store.get_user(user_id)
-        language = wording.lang((profile or {}).get("language") or self._guess_language(msg))
+        chosen = (profile or {}).get("language")
+        if chosen:
+            language = wording.lang(chosen)
+        else:  # not chosen yet: answer in the message's own language (script, then Amazon Comprehend)
+            text = str(msg.get("text") or msg.get("caption") or "")
+            language = wording.lang(pick_language(text, self.language_detector, self._guess_language(msg)))
 
         text = str(msg.get("text") or "")
         if text.startswith("/"):

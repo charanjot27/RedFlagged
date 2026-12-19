@@ -31,7 +31,13 @@ class CheckName(StrEnum):
     DEEPFAKE = "deepfake"  # 8
     TOOL = "tool"  # 9: watched running
     TOOL_TEXT = "tool_text"  # 9: hidden orders in skill / MCP text
+    CELEB_ENDORSEMENT = "celeb_endorsement"  # 6: a famous face selling money offers (Rekognition)
+    MALWARE_SCAN = "malware_scan"  # 4/9: Amazon GuardDuty scanned the uploaded file
 
+
+#: Checks that only run where their service is switched on. ``checks_for`` never routes an optional
+#: check unless the caller says it is enabled, so a missing service never turns answers into Not sure.
+OPTIONAL_CHECKS: frozenset[CheckName] = frozenset({CheckName.CELEB_ENDORSEMENT, CheckName.MALWARE_SCAN})
 
 #: Checks that run untrusted content and must use a throwaway computer.
 SANDBOX_CHECKS: frozenset[CheckName] = frozenset({CheckName.LINK, CheckName.TOOL})
@@ -95,8 +101,17 @@ def makes_a_claim(text: str) -> bool:
     return bool(_CLAIM_HINTS.search(text))
 
 
-def checks_for(item: Item) -> list[CheckName]:
-    """Section 8.12: start only the checks an item needs."""
+def checks_for(item: Item, enabled: frozenset[CheckName] = frozenset()) -> list[CheckName]:
+    """Section 8.12: start only the checks an item needs. ``enabled``: optional checks switched on."""
+    names = _core_checks(item)
+    if CheckName.CELEB_ENDORSEMENT in enabled and item.kind is ItemKind.PHOTO:
+        names.append(CheckName.CELEB_ENDORSEMENT)
+    if CheckName.MALWARE_SCAN in enabled and item.kind in (ItemKind.APP, ItemKind.TOOL) and item.blob_key:
+        names.append(CheckName.MALWARE_SCAN)
+    return names
+
+
+def _core_checks(item: Item) -> list[CheckName]:
     match item.kind:
         case ItemKind.TEXT:
             names = [CheckName.MESSAGE]

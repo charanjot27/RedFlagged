@@ -25,11 +25,13 @@ log = logging.getLogger(__name__)
 WEB_ROOT = Path(__file__).resolve().parents[3] / "web"
 BLOB_PREFIX = "/local/blobs"
 _ROUTES = [
+    ("GET", re.compile(r"^/v1/health$"), "GET /v1/health"),
     ("POST", re.compile(r"^/v1/checks$"), "POST /v1/checks"),
     ("GET", re.compile(r"^/v1/checks/(?P<id>[A-Za-z0-9_\-]+)$"), "GET /v1/checks/{id}"),
     ("POST", re.compile(r"^/v1/checks/(?P<id>[A-Za-z0-9_\-]+)/feedback$"), "POST /v1/checks/{id}/feedback"),
     ("POST", re.compile(r"^/v1/calls/session$"), "POST /v1/calls/session"),
     ("POST", re.compile(r"^/v1/devices$"), "POST /v1/devices"),
+    ("GET", re.compile(r"^/v1/links/quick$"), "GET /v1/links/quick"),
     ("POST", re.compile(r"^/v1/calls/protect$"), "POST /v1/calls/protect"),
     (
         "GET",
@@ -40,6 +42,12 @@ _ROUTES = [
     ("POST", re.compile(r"^/v1/numbers/(?P<number>[0-9+]+)/report$"), "POST /v1/numbers/{number}/report"),
 ]
 MAX_BODY = api.MAX_BODY_BYTES
+_JSON = {"Content-Type": "application/json"}
+
+
+def _error(status: int, message: str) -> bytes:
+    """The same error shape as the API (docs/openapi.yaml)."""
+    return json.dumps({"error": message, "code": api.ERROR_CODES.get(status, "error")}).encode()
 
 
 _LONG_NUMBER = re.compile(r"(?<=/)\+?\d{6,}(?=/|$)")
@@ -72,7 +80,7 @@ def make_handler(app: App, web_root: Path = WEB_ROOT) -> type[BaseHTTPRequestHan
                 if m == method and match:
                     length = int(self.headers.get("Content-Length") or 0)
                     if length > MAX_BODY:
-                        self._send(413, b'{"error":"body too large"}', {"Content-Type": "application/json"})
+                        self._send(413, _error(413, "That is too big to check (the limit is 20 MB)."), _JSON)
                         return True
                     raw = self.rfile.read(length) if length else b""
                     query = dict(parse_qsl(self.path.split("?", 1)[1])) if "?" in self.path else {}
@@ -126,7 +134,7 @@ def make_handler(app: App, web_root: Path = WEB_ROOT) -> type[BaseHTTPRequestHan
                 self._local_call()
                 return
             if not self._api("POST"):
-                self._send(404, b'{"error":"not found"}', {"Content-Type": "application/json"})
+                self._send(404, _error(404, "There is nothing at this address."), _JSON)
 
         def do_GET(self) -> None:
             if self._api("GET"):

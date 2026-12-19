@@ -3,58 +3,133 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Red Flagged - check before you trust</title>
+  <meta name="description" content="Red Flagged checks messages, links, screenshots and app files before you trust them.">
+  <meta name="theme-color" content="#b3261e">
+  <title>Red Flagged - check it before you trust it</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🚩%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-  <h1>🚩 Red Flagged</h1>
-  <p class="muted">We open it before you do. Paste a message or link, or choose a file, and we check it before you trust it.</p>
-
-  <form id="check" class="card">
-    <div class="row" role="tablist" aria-label="What to check">
-      <button type="button" role="tab" id="tab-text" aria-selected="true" aria-controls="panel-text">Message or link</button>
-      <button type="button" role="tab" id="tab-file" aria-selected="false" aria-controls="panel-file" class="secondary">Photo, video or app file</button>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">🚩</span>
+    <div>
+      <p class="name">Red Flagged</p>
+      <p class="tagline" data-i18n="tagline">We open it before you do.</p>
     </div>
-
-    <div id="panel-text" role="tabpanel" aria-labelledby="tab-text">
-      <label for="text">Paste the message or link</label>
-      <textarea id="text" rows="6" maxlength="8000" placeholder="e.g. Your KYC is pending. Share the OTP sent to your phone…"></textarea>
-    </div>
-
-    <div id="panel-file" role="tabpanel" aria-labelledby="tab-file" hidden>
-      <label for="file">Choose a file (up to 20 MB)</label>
-      <input type="file" id="file" accept="image/*,video/*,.apk,.zip">
-      <label for="caption">What did the message with it say? (optional)</label>
-      <input type="text" id="caption" maxlength="1000" placeholder="e.g. Flood in Delhi today">
-    </div>
-
-    <label for="language">Answer in</label>
+  </div>
+  <label class="lang">
+    <span class="visually-hidden" data-i18n="lang_label">Language</span>
     <select id="language">
       <option value="en">English</option>
       <option value="hi">हिन्दी</option>
       <option value="pa">ਪੰਜਾਬੀ</option>
       <option value="hinglish">Hinglish</option>
     </select>
+  </label>
+</header>
 
-    <button type="submit" id="submit">🚩 Check it</button>
+<main>
+  <h1 class="hero" data-i18n="hero">Got a message you're not sure about? Check it in one click.</h1>
+  <form id="check" class="panel" novalidate>
+    <div id="drop" class="drop">
+      <label for="text" class="drop-label" data-i18n="input_label">Paste a message, link or screenshot</label>
+      <textarea id="text" rows="5" maxlength="8000" data-i18n-placeholder="input_placeholder"
+        placeholder="Paste a WhatsApp message, SMS, email or link here…"></textarea>
+
+      <div id="file-chip" class="file-chip" hidden>
+        <img id="file-preview" alt="" hidden>
+        <span id="file-name" class="file-name"></span>
+        <button type="button" id="file-remove" class="link-button" data-i18n="remove_file">Remove</button>
+      </div>
+
+      <div class="drop-row">
+        <label class="file-button">
+          <input type="file" id="file" accept="image/*,video/*,.apk,.xapk,.zip" class="visually-hidden">
+          <span data-i18n="choose_file">📎 Choose a photo, video or app file</span>
+        </label>
+        <span class="hint" data-i18n="drop_hint">or drag a file here, or paste a screenshot</span>
+      </div>
+    </div>
+
+    <button type="submit" id="submit" class="big" data-i18n="check">🚩 Check</button>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <ol id="steps" class="steps" hidden aria-live="polite"></ol>
   </form>
 
-  <p id="status" class="muted" role="status" aria-live="polite"></p>
+  <section id="result" class="result" hidden aria-live="polite" tabindex="-1">
+    <div id="verdict" class="verdict"></div>
 
-  <section id="result" hidden aria-live="polite">
-    <div id="verdict" class="banner"></div>
-    <p id="reply" class="reply"></p>
-    <div id="media"></div>
-    <p><a id="evidence" href="evidence.html">See every check and its evidence</a></p>
+    <div id="reasons-box" class="block" hidden>
+      <h2 data-i18n="found">What we found</h2>
+      <ul id="reasons"></ul>
+    </div>
+
+    <div class="block">
+      <h2 data-i18n="todo">What to do now</h2>
+      <ul id="todo" class="todo"></ul>
+    </div>
+
+    <figure id="media" hidden>
+      <video id="video" controls preload="metadata"></video>
+      <figcaption class="muted" data-i18n="video_caption">Recording from our throwaway phone.</figcaption>
+    </figure>
+
+    <details id="checked-box" class="block">
+      <summary data-i18n="checked">What we checked</summary>
+      <ul id="checked" class="checked"></ul>
+    </details>
+
+    <div class="actions">
+      <button type="button" id="share" class="secondary" data-i18n="share">Share this warning</button>
+      <a id="evidence" class="button secondary" href="evidence.html" data-i18n="evidence">See all the evidence</a>
+      <button type="button" id="again" data-i18n="again">Check something else</button>
+    </div>
+
+    <div class="feedback">
+      <button type="button" id="wrong" class="link-button" data-i18n="wrong">This answer was wrong</button>
+      <div id="wrong-choices" class="row" hidden>
+        <button type="button" class="secondary small" data-expected="DANGER" data-i18n="wrong_scam">It was a scam</button>
+        <button type="button" class="secondary small" data-expected="NOTHING_BAD_FOUND" data-i18n="wrong_genuine">It was genuine</button>
+      </div>
+      <p id="feedback-status" class="muted" role="status"></p>
+    </div>
+    <p class="muted small-print" data-i18n="never_safe">We never say "safe".</p>
   </section>
 
-  <p class="muted">We never say "safe". "Nothing bad found" means our checks found nothing, not that it cannot harm you.
-    What we keep: a fingerprint of the item and our answer, for up to 30 days; originals are deleted within 24 hours.</p>
-  <p class="muted"><a href="call.html">Live call protection</a></p>
+  <section class="panel trust" aria-labelledby="trust-title">
+    <h2 id="trust-title" data-i18n="trust_title">What happens to what you send</h2>
+    <ul>
+      <li data-i18n="trust_1">We open it in a throwaway computer, never on your phone.</li>
+      <li data-i18n="trust_2">We keep only a fingerprint and our answer, for up to 30 days.</li>
+      <li data-i18n="trust_3">We never sell your data.</li>
+    </ul>
+  </section>
+
+  <section class="get" aria-labelledby="get-title">
+    <h2 id="get-title" data-i18n="get_title">Get Red Flagged on</h2>
+    <nav class="get-row">
+      <a href="get.html#android"><span aria-hidden="true">🤖</span> <span data-i18n="get_android">Android</span></a>
+      <a href="get.html#iphone"><span aria-hidden="true">📱</span> <span data-i18n="get_iphone">iPhone</span></a>
+      <a href="get.html#browser"><span aria-hidden="true">🧩</span> <span data-i18n="get_browser">Chrome / Edge / Firefox</span></a>
+      <a href="get.html#desktop"><span aria-hidden="true">💻</span> <span data-i18n="get_desktop">Mac / Windows / Linux</span></a>
+      <a href="get.html#telegram"><span aria-hidden="true">✈️</span> <span data-i18n="get_telegram">Telegram</span></a>
+    </nav>
+  </section>
 </main>
+
+<footer class="foot">
+  <p class="helpline" data-i18n="helpline">Lost money to a scam? Call 1930.</p>
+  <p class="links">
+    <a href="get.html" data-i18n="all_apps">All apps</a> ·
+    <a href="status.html" data-i18n="status">Service status</a> ·
+    <a href="api.html" data-i18n="api">For developers</a>
+  </p>
+</footer>
 <script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="client.js"></script>
 <script src="check.js"></script>
 </body>
 </html>

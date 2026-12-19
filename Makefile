@@ -1,10 +1,11 @@
-.PHONY: install lint test sandbox-image validate build deploy-staging bot serve
+.PHONY: install lint test sandbox-image validate build deploy deploy-dry-run smoke api-docs bot serve
 
 install:
 	pip install -e ".[dev,sandbox,apk,guard]"
 	python -m playwright install chromium
 
 lint:
+	shellcheck scripts/*.sh
 	ruff check .
 	ruff format --check .
 	mypy
@@ -22,8 +23,17 @@ validate:
 build: validate
 	sam build --template infra/template.yaml
 
-deploy-staging: build
-	sam deploy --guided --stack-name redflagged-staging --capabilities CAPABILITY_IAM
+deploy:
+	bash scripts/deploy.sh
+
+deploy-dry-run:
+	bash scripts/deploy.sh --dry-run
+
+smoke:
+	python scripts/smoke_test.py --api $(API)
+
+api-docs:
+	python scripts/build_api_docs.py
 
 bot:
 	redflagged bot

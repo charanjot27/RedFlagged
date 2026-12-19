@@ -14,7 +14,15 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 
 from redflagged.application import wording
-from redflagged.application.ports import BlobStore, ImageText, Messenger, Store, Workflow
+from redflagged.application.ports import (
+    BlobStore,
+    ImageText,
+    Messenger,
+    PersonalDataFinder,
+    Store,
+    Workflow,
+)
+from redflagged.application.privacy import find_personal_data
 from redflagged.application.reply import Outcome, ReplyService
 from redflagged.application.screenshot import read_screenshot
 from redflagged.domain.evidence import CheckResult, Strength
@@ -68,6 +76,10 @@ class CheckItemService:
     new_id: Callable[[], str] = new_job_id
     delete_originals: bool = True
     screenshot_reader: ImageText | None = None
+    #: Optional checks whose service is switched on (e.g. Rekognition, GuardDuty); others are never routed.
+    optional_checks: frozenset[CheckName] = frozenset()
+    #: Extra personal-data finder for privacy notes (Amazon Comprehend PII); rules always run.
+    personal_data: PersonalDataFinder | None = None
     _sent: set[tuple[str, str]] = field(default_factory=set, repr=False)
 
     # -- submit ---------------------------------------------------------------------------
@@ -92,7 +104,7 @@ class CheckItemService:
 
         if self.screenshot_reader is not None and self.blobs is not None:
             item = read_screenshot(item, self.blobs, self.screenshot_reader)
-        names = checks_for(item)
+        names = checks_for(item, self.optional_checks)
         self.store.create_job(
             job_id,
             {
@@ -157,6 +169,7 @@ class CheckItemService:
             failed_checks=tuple(r.check for r in results if not r.completed),
             video_key=video_key,
             artifacts=artifacts,
+            privacy_notes=self._privacy_notes(item),
         )
 
         fingerprint = str(job.get("fingerprint", ""))
@@ -224,6 +237,15 @@ class CheckItemService:
             "outcome": job.get("outcome"),
             "evidence": self.store.evidence(job_id) if job.get("status") == "DONE" else [],
         }
+
+    def _privacy_notes(self, item: Item) -> tuple[str, ...]:
+        """Personal data the person should not forward. Never part of the verdict; never fails it."""
+        text = "\n".join(t for t in (item.text, item.caption) if t)
+        try:
+            return find_personal_data(text, self.personal_data)
+        except Exception:
+            log.exception("privacy notes failed")
+            return ()
 
     def _delete_blob(self, key: str) -> None:
         try:

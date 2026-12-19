@@ -1,16 +1,33 @@
 # 🚩 Red Flagged
 
-> **We open it before you do.** One bot that checks messages, links, photos, calls and coding tools
-> before you trust them, then shows you proof.
+> **We open it before you do.** Paste a message, link or screenshot, or share an app file, and in one
+> click Red Flagged tells you 🚩 **Danger**, ⚠️ **Not sure** or ✅ **Nothing bad found**, with the
+> reasons and what to do next, in English, हिन्दी, ਪੰਜਾਬੀ or Hinglish.
 
-Red Flagged gives a suspicious item fake details (a fake OTP, a fake AWS key), watches what it does
-with them in a throwaway computer, and answers in simple Hindi, Punjabi, Hinglish or English.
+Red Flagged opens suspicious things in a **throwaway computer**, gives them **fake details** (a fake
+OTP, a fake card, a fake AWS key) and watches what they do with them. Rules decide the answer; AI
+only explains it. It never says "safe".
 
-**Status, honestly:** the whole system runs and is tested on a normal computer (`pytest`: unit,
-contract and integration tests, including a real headless browser and real `strace` runs on
-harmless made-up samples). Nothing has run on AWS yet: the SAM template validates, but it has not
-been deployed. The message model is a rules baseline until you train and host MuRIL; the deepfake
-check has no detector until you host one. No accuracy claims are made.
+## Use it in 1 click
+
+| Where | How | Guide |
+|---|---|---|
+| 🌐 **Any browser** | Open the web page, paste or drop anything, press **🚩 Check** | `redflagged serve` → http://127.0.0.1:8080 |
+| 🤖 **Android** | 🚩 keyboard, Share → Red Flagged, copy menu, warnings on unknown calls | [mobile/android](mobile/android/README.md) |
+| 📱 **iPhone** | 🚩 keyboard and Share → Red Flagged | [mobile/ios](mobile/ios/README.md) |
+| 🧩 **Chrome, Edge, Brave, Firefox** | 🚩 next to selected text and links (WhatsApp Web too) | [extension](extension/README.md) |
+| 💻 **Mac, Windows, Linux** | Highlight anything, press ⌘/Ctrl + Shift + R | [desktop](desktop/README.md) |
+| ✈️ **Telegram** | Forward anything to the bot | [docs/user-guide.md](docs/user-guide.md) |
+| 🔌 **Developers** | REST API with an OpenAPI 3.1 spec | [docs/openapi.yaml](docs/openapi.yaml), `/api.html` |
+
+Plain-language guide for families: [docs/user-guide.md](docs/user-guide.md).
+Put it on AWS with one command: `bash scripts/deploy.sh --email you@example.com`
+([docs/aws-setup.md](docs/aws-setup.md)). Run it day to day: [docs/operations.md](docs/operations.md).
+
+**Status, honestly:** everything runs and is tested on a normal computer and in GitHub Actions
+(Python, browser, Android, iPhone, desktop and extension tests). It has not yet been deployed to a
+real AWS account or tried with real users. The message model is a rules baseline until MuRIL is
+trained; the deepfake check has no detector yet. No accuracy claims are made.
 
 ## Rules we never break
 
@@ -24,21 +41,28 @@ check has no detector until you host one. No accuracy claims are made.
 
 ```mermaid
 flowchart LR
-  U[User on Telegram] --> GW[API Gateway]
-  GW --> IN[Intake Lambda]
-  IN --> Q[SQS queue]
-  Q --> D[Dispatcher Lambda]
-  D --> M[(DynamoDB memory)]
-  D -->|not seen before| SF[Step Functions manager]
-  SF --> T[Text, news, photo, app checks: Lambda]
-  SF --> BOX[Throwaway computer: Fargate, no AWS role]
-  BOX --> PX[Logging proxy]
-  T --> R[Finish: rules decide]
+  subgraph Apps
+    W[Web page] & A[Android / iPhone] & X[Browser extension] & DK[Desktop app] & TG[Telegram]
+  end
+  Apps --> GW[API Gateway<br/>HTTP API + WebSocket]
+  GW --> L[Lambda: intake, API, dispatcher]
+  L --> Q[SQS queue]
+  L --> M[(DynamoDB memory<br/>KMS encrypted)]
+  L --> SF[Step Functions manager]
+  SF --> C[Lambda checks: message, news,<br/>photo, app, tool text]
+  SF --> BOX[Fargate throwaway computer<br/>no AWS role, sealed network]
+  C --> AI[Optional AWS AI: Textract, Comprehend,<br/>Translate, Rekognition, Bedrock]
+  C --> R[Rules decide]
   BOX --> R
-  R --> M
-  R --> E[Explain - Bedrock, checked by code; speak - Polly]
-  E --> U
+  R --> E[Explain: Bedrock, checked by code<br/>Speak: Polly]
+  E --> Apps
+  CALL[Phone call] --> T[Transcribe] --> CG[Call guard]
+  S3[(S3: files 24 h,<br/>evidence 7 days)] --- L
+  GD[GuardDuty, CloudWatch alarms, Budgets] -.watch.- GW
 ```
+
+Optional AWS AI services are switched on by stack settings; without them the same checks run with
+built-in rules and open-source tools ([docs/aws-ai.md](docs/aws-ai.md)).
 
 Clean architecture: `domain` (pure rules) ← `application` (use cases, ports) ← `adapters`
 (DynamoDB, S3, Telegram, Bedrock, SageMaker, sandbox) ← `entrypoints` (Lambda handlers, CLI).
@@ -92,6 +116,7 @@ The 🚩 button on every device:
 | Chrome, Edge, Brave, Firefox | 🚩 next to selected text and links, right-click → Check | [extension/README.md](extension/README.md) |
 | Mac, Windows, Linux | menu-bar/tray app: copy, press ⌘/Ctrl+Shift+R | [desktop/README.md](desktop/README.md) |
 | Any browser | web page at `/` | below |
+| Your own code and AI agents | Red Flagged Shield: one line warns before keys, passwords, Aadhaar or card numbers leave your program; MCP connector for AI agents | [sdk/README.md](sdk/README.md) |
 
 Calls: no app can listen to a call on the same phone. "Add Red Flagged to the call" merges a Red
 Flagged number into the call (with an announcement), and warnings appear on the phone:
@@ -136,6 +161,7 @@ video or app file in your browser (with the evidence page and live call mode, `/
 Costs to watch: always-on SageMaker endpoints, NAT gateways for the sandbox subnets, and Fargate
 minutes per link or tool. Budget alerts at 25/50/80% are in the template.
 
-Deploying: see [docs/aws-setup.md](docs/aws-setup.md). Contract between checks:
+Deploying: `bash scripts/deploy.sh` or step by step in [docs/aws-setup.md](docs/aws-setup.md). Operations:
+[docs/operations.md](docs/operations.md). API: [docs/openapi.yaml](docs/openapi.yaml). Contract between checks:
 [docs/contract.md](docs/contract.md). Privacy: [docs/privacy.md](docs/privacy.md).
 Final testing: [docs/testing.md](docs/testing.md). Decisions: [docs/decisions/](docs/decisions/). Alarms: [docs/runbooks/](docs/runbooks/).

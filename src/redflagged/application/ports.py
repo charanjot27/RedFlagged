@@ -207,6 +207,49 @@ class ImageText(Protocol):
     def read(self, image: bytes) -> str: ...
 
 
+class LanguageDetector(Protocol):
+    """Guesses a message's language (ISO code such as "hi", "pa", "en"), or None when unsure."""
+
+    def detect(self, text: str) -> str | None: ...
+
+
+@dataclass(frozen=True)
+class PersonalData:
+    """A piece of personal data found in a text: what kind, and where (character offsets)."""
+
+    kind: str  # card, card_cvv, bank_account, pin, password, aadhaar, pan, email, phone, other
+    start: int
+    end: int
+
+
+class PersonalDataFinder(Protocol):
+    def find(self, text: str) -> list[PersonalData]: ...
+
+
+class Translator(Protocol):
+    """Translates our own English evidence reasons into the reader's language."""
+
+    def translate(self, text: str, target_language: str) -> str: ...
+
+
+@dataclass(frozen=True)
+class FamousFace:
+    name: str
+    confidence: float  # 0-100
+
+
+class FaceRecognizer(Protocol):
+    """Recognises famous people in a picture (used only to spot fake celebrity endorsements)."""
+
+    def famous_faces(self, image: bytes) -> list[FamousFace]: ...
+
+
+class MalwareScanStatus(Protocol):
+    """The result a malware scanner left on an uploaded file, or None while it has not finished."""
+
+    def status(self, blob_key: str) -> str | None: ...
+
+
 class ImageEmbedder(Protocol):
     def embed(self, image: bytes) -> list[float]: ...
 

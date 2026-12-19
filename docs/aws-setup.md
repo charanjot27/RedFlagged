@@ -104,6 +104,8 @@ security test, and read the AWS Acceptable Use Policy (ask AWS in writing before
 
 ## Known gaps
 
+* Reading screenshots needs Tesseract in the dispatcher and API Lambdas (a Lambda layer or a
+  container image). Without it, screenshots are checked only as photos (Not sure at best).
 * Video checks in Lambda need `ffmpeg`: add an ffmpeg Lambda layer or run `run_check` as a
   container image for `deepfake` and `cheapfake` on videos. Without it those checks report Not sure.
 * Gradual (10%) releases: add `AutoPublishAlias` and `DeploymentPreference` once traffic exists.

@@ -196,6 +196,13 @@ def local_fingerprint_key(settings: Settings) -> bytes:
     return key
 
 
+def _screenshot_reader() -> Any:
+    """Tesseract OCR when installed, so screenshots of messages and links get checked."""
+    from redflagged.adapters.tesseract import tesseract_reader
+
+    return tesseract_reader()
+
+
 def build_local(
     settings: Settings,
     messenger: Messenger | None = None,
@@ -276,6 +283,7 @@ def build_local(
         messenger=messenger,
         blobs=blobs,
         model_version=model_version(text_model, None),
+        screenshot_reader=_screenshot_reader(),
     )
     workflow.on_done = service.finish
 
@@ -424,6 +432,8 @@ def build_aws(settings: Settings) -> App:
         messenger=bot,
         blobs=blobs,
         model_version=model_version(text_model, detector),
+        # Lambda has no Tesseract unless a layer adds it; without it screenshots are checked as photos.
+        screenshot_reader=_screenshot_reader(),
     )
     conversation = None
     if bot is not None:

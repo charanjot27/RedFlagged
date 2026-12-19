@@ -72,10 +72,19 @@ jobs:
           cache: npm
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
-      - name: Build the installer (unsigned)
+      - name: "Build the installer (Mac: ad-hoc signed, no Apple account; others unsigned)"
         run: npm run dist:${{ matrix.target }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # electron-builder skips signing on pull requests by default; ad-hoc signing uses no secrets.
+          CSC_FOR_PULL_REQUEST: "true"
+      - name: Check the Mac app is signed (otherwise Apple-chip Macs call it "damaged")
+        if: matrix.target == 'mac'
+        run: |
+          find dist -maxdepth 2 -name "*.app" -print0 | while IFS= read -r -d '' app; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+            codesign -dv "$app" 2>&1 | grep -E "Signature=adhoc|Authority="
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: RedFlagged-${{ matrix.target }}

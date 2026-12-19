@@ -13,6 +13,8 @@ const DEFAULTS = Object.freeze({
   shortcut: DEFAULT_SHORTCUT,
   watchLinks: false,
   openAtLogin: false,
+  checkSelection: true,
+  askedAccessibility: false,
 });
 
 const ACCELERATOR = /^(?:(?:CommandOrControl|CmdOrCtrl|Command|Cmd|Control|Ctrl|Alt|Option|Shift|Super)\+){1,3}(?:[A-Z0-9]|F(?:[1-9]|1[0-2]))$/;
@@ -31,7 +33,9 @@ function validate(input) {
   if (url.username || url.password) throw new RangeError("server");
   out.server = url.origin + url.pathname.replace(/\/+$/, "");
   if (!ACCELERATOR.test(String(out.shortcut))) throw new RangeError("shortcut");
-  for (const key of ["consented", "watchLinks", "openAtLogin"]) out[key] = out[key] === true;
+  for (const key of ["consented", "watchLinks", "openAtLogin", "checkSelection", "askedAccessibility"]) {
+    out[key] = out[key] === true;
+  }
   return Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, out[k]]));
 }
 

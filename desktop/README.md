@@ -2,20 +2,26 @@
 
 A small app that lives in your menu bar (Mac) or system tray (Windows, Linux).
 
-1. Copy anything: a WhatsApp Web message, a link, an email, a picture.
+1. Highlight (or copy) anything: a WhatsApp message, a link, an email; or copy a picture.
 2. Press **⌘ Shift R** (Mac) or **Ctrl Shift R** (Windows, Linux).
 3. A small window shows the answer from Red Flagged: 🚩 Danger, ⚠️ Not sure, or ✅ Nothing bad found,
    with the reasons. **See evidence** opens the full evidence page in your browser.
 
 The tray menu also has **Check a file…** (photos, videos, .apk app files, .zip tools) and **Settings**.
 
+**Highlighted text, no copying needed.** On Linux this just works. On Mac and Windows the app presses
+Copy for you, reads the text, and puts your clipboard back exactly as it was. On a Mac, allow it once:
+**System Settings → Privacy & Security → Accessibility → turn on Red Flagged** (macOS asks the first
+time you press the shortcut). Until then, and whenever nothing is highlighted, the shortcut checks
+what you copied. You can turn this off in Settings.
+
 Optional, off by default: **Offer to check links I copy**. When you copy a link, a notification asks
 "Check this link with Red Flagged?". Nothing is sent unless you click it.
 
 ## What it sends, and when
 
-Nothing until you agree on the first screen. After that, only what you choose: what is on your
-clipboard when you press the shortcut or click a menu item, or the file you pick. The computer signs up
+Nothing until you agree on the first screen. After that, only what you choose: the text you
+highlighted, or what is on your clipboard, when you press the shortcut or click a menu item, or the file you pick. The computer signs up
 once for a device key (no name, email or phone number), kept in the app's own folder and encrypted
 by your system's keychain where available. The answer and its wording come from the server; the app
 never decides a verdict itself.
@@ -28,7 +34,9 @@ Get the installer from GitHub: **Actions → desktop → the latest run → Arti
 * **Mac:** open `RedFlagged-mac-arm64.dmg` (Apple chip) or `RedFlagged-mac-x64.dmg` (Intel), drag
   Red Flagged to Applications, then open it. The first time macOS says it cannot check the developer:
   open **System Settings → Privacy & Security**, scroll down, click **Open Anyway**, and confirm.
-  The 🚩 appears in the menu bar (there is no Dock icon).
+  The 🚩 appears in the menu bar (there is no Dock icon). The app is ad-hoc signed (free, no Apple
+  account), which avoids the "is damaged" error on Apple-chip Macs. If you still see it, run
+  `xattr -cr "/Applications/Red Flagged.app"` and open it again.
 * **Windows:** run `RedFlagged-win-x64.exe`. If Windows shows "Windows protected your PC", click
   **More info → Run anyway**. The 🚩 appears in the system tray (click ^ near the clock).
 * **Linux:** `chmod +x RedFlagged-linux-x86_64.AppImage` and run it, or install the `.deb`.

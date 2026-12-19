@@ -10,6 +10,11 @@
     $("language").value = current.language;
     $("server").value = current.server;
     $("watchLinks").checked = current.watchLinks;
+    $("checkSelection").checked = current.checkSelection;
+    $("selection-note").textContent =
+      current.platform === "darwin"
+        ? "Mac: allow Red Flagged in System Settings → Privacy & Security → Accessibility. Until then the shortcut checks what you copied."
+        : "If nothing is highlighted, the shortcut checks what you copied.";
     $("openAtLogin").checked = current.openAtLogin;
     $("login-row").hidden = current.platform === "linux";
     $("shortcut-note").textContent = current.shortcutOk
@@ -40,6 +45,7 @@
       language: $("language").value,
       server: $("server").value.trim(),
       watchLinks: $("watchLinks").checked,
+      checkSelection: $("checkSelection").checked,
       openAtLogin: $("openAtLogin").checked,
     });
   });

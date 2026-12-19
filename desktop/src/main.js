@@ -1,14 +1,27 @@
 "use strict";
-// Red Flagged desktop: a menu-bar / tray app. Copy anything, press the shortcut, see the answer.
+// Red Flagged desktop: a menu-bar / tray app. Highlight or copy anything, press the shortcut, see the answer.
 
 const path = require("node:path");
-const { app, dialog, globalShortcut, ipcMain, Menu, nativeImage, safeStorage, shell, Tray } = require("electron");
+const {
+  app,
+  clipboard,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  nativeImage,
+  safeStorage,
+  shell,
+  systemPreferences,
+  Tray,
+} = require("electron");
 const { Api } = require("./lib/api");
 const { KeyStore } = require("./lib/keystore");
 const { SettingsStore } = require("./lib/settings");
 const { FILE_FILTERS } = require("./lib/types");
 const { Checker } = require("./checker");
 const { LinkWatcher } = require("./linkwatch");
+const { SelectionReader } = require("./selection");
 const { Windows } = require("./windows");
 
 if (process.env.RF_USER_DATA) app.setPath("userData", process.env.RF_USER_DATA); // tests and portable use
@@ -33,11 +46,26 @@ function shortcutLabel(accelerator) {
 function registerShortcut(accelerator) {
   globalShortcut.unregisterAll();
   try {
-    shortcutOk = globalShortcut.register(accelerator, () => checker.checkClipboard());
+    shortcutOk = globalShortcut.register(accelerator, () => checker.checkSelectionOrClipboard());
   } catch {
     shortcutOk = false;
   }
   return shortcutOk;
+}
+
+/**
+ * Mac: pressing Copy for the user needs the Accessibility permission. The first time we ask macOS
+ * to show its own prompt; until it is granted, the shortcut checks what was copied instead.
+ */
+function macAccessibilityGranted() {
+  if (!isMac) return true;
+  if (systemPreferences.isTrustedAccessibilityClient(false)) return true;
+  const current = settings.load();
+  if (current.checkSelection && !current.askedAccessibility) {
+    settings.save({ askedAccessibility: true });
+    systemPreferences.isTrustedAccessibilityClient(true); // opens the system prompt once
+  }
+  return false;
 }
 
 function applySettings(current) {
@@ -61,10 +89,11 @@ async function checkFile() {
 
 function buildTrayMenu(current) {
   if (!tray) return;
-  const label = shortcutOk ? `Check copied (${shortcutLabel(current.shortcut)})` : "Check copied";
+  const what = current.checkSelection ? "Check highlighted or copied" : "Check copied";
+  const label = shortcutOk ? `${what} (${shortcutLabel(current.shortcut)})` : what;
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label, click: () => checker.checkClipboard() },
+      { label, click: () => checker.checkSelectionOrClipboard() },
       { label: "Check a file…", click: () => checkFile() },
       { type: "separator" },
       { label: "Settings…", click: () => openSettings() },
@@ -129,11 +158,17 @@ app.whenReady().then(() => {
   keys = new KeyStore(dir, safeStorage);
   windows = new Windows();
   const api = new Api({ server: () => settings.load().server, keys });
+  const selection = new SelectionReader({
+    platform: process.platform,
+    clipboard,
+    mayPressKeys: macAccessibilityGranted,
+  });
   checker = new Checker({
     api,
     settings: () => settings.load(),
     show: (view) => windows.showView(view),
     needConsent: () => openSettings(),
+    selection,
   });
   watcher = new LinkWatcher((text) => checker.checkText(text));
   registerIpc();
@@ -141,7 +176,7 @@ app.whenReady().then(() => {
   const current = settings.load();
   applySettings(current);
   if (!current.consented) openSettings();
-  if (process.env.RF_E2E === "1") globalThis.__redflagged = { api, checker, windows, settings };
+  if (process.env.RF_E2E === "1") globalThis.__redflagged = { api, checker, windows, settings, selection };
 });
 
 app.on("second-instance", () => openSettings());

@@ -37,6 +37,16 @@ class CheckName(StrEnum):
 SANDBOX_CHECKS: frozenset[CheckName] = frozenset({CheckName.LINK, CheckName.TOOL})
 
 _URL_RE = re.compile(r"""(?i)\b((?:https?://|www\.)[^\s<>"'`]+)""")
+# Links written without http:// or www., as in many SMS ("sbi-kyc.xyz/login"). Only common
+# top-level domains, so ordinary words with a full stop ("e.g.", "Rs.500") are not mistaken for links.
+_BARE_LINK_RE = re.compile(
+    r"""(?i)(?<![@\w.-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"""
+    r"""(?:com|in|net|org|info|xyz|top|site|online|live|shop|club|link|app|io|co|cc|me|ly|biz|vip|"""
+    r"""icu|buzz|today|support|click|example)(?:/[^\s<>"'`]*)?)(?![\w@-])"""
+)
+
+#: Set on items that are pictures of text (see application/screenshot.py).
+SCREENSHOT_FLAG = "screenshot"
 _CLAIM_HINTS = re.compile(
     r"(?i)\b(government|sarkar|सरकार|ਸਰਕਾਰ|minister|मंत्री|scheme|yojana|योजना|vaccine|टीका|announced|"
     r"breaking|ban|banned|free|rbi|modi|police|court|army|died|dead|confirmed|proof|viral|"
@@ -65,12 +75,16 @@ class Item:
 
 
 def extract_urls(text: str) -> list[str]:
+    text = text or ""
     urls = []
-    for raw in _URL_RE.findall(text or ""):
+    for raw in _URL_RE.findall(text):
         url = raw.rstrip(".,);:!?]}'\"")
         if url.lower().startswith("www."):
             url = "https://" + url
         urls.append(url)
+    rest = _URL_RE.sub(" ", text)  # bare links only outside links already found
+    for raw in _BARE_LINK_RE.findall(rest):
+        urls.append("https://" + raw.rstrip(".,);:!?]}'\""))
     return urls
 
 
@@ -99,7 +113,15 @@ def checks_for(item: Item) -> list[CheckName]:
         case ItemKind.APP:
             return [CheckName.APP_PERMISSIONS, CheckName.APP_DISGUISE]
         case ItemKind.PHOTO:
-            return [CheckName.CHEAPFAKE, CheckName.MORPH]
+            # A screenshot of text is judged by its words; a photo by where it came from.
+            names = [] if item.extra.get(SCREENSHOT_FLAG) else [CheckName.CHEAPFAKE, CheckName.MORPH]
+            if item.text:
+                names.append(CheckName.MESSAGE)
+                if makes_a_claim(item.text):
+                    names.append(CheckName.NEWS)
+            if item.url:
+                names += [CheckName.LINK_DOMAIN, CheckName.LINK]
+            return names or [CheckName.CHEAPFAKE, CheckName.MORPH]
         case ItemKind.VIDEO:
             return [CheckName.CHEAPFAKE, CheckName.DEEPFAKE]
         case ItemKind.TOOL:

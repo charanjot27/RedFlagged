@@ -112,12 +112,12 @@ def cmd_check(args: argparse.Namespace) -> int:
     if outcome is None:
         print("The check did not finish.", file=sys.stderr)
         return 2
-    _print_outcome(app, outcome, args.json, cached=cached)
+    _print_outcome(app, outcome, args.json, cached=cached, language=args.language)
     return 0
 
 
-def _print_outcome(app: App, outcome: Outcome, as_json: bool, cached: bool) -> None:
-    reply = app.service.reply.compose(outcome, "en")
+def _print_outcome(app: App, outcome: Outcome, as_json: bool, cached: bool, language: str = "en") -> None:
+    reply = app.service.reply.compose(outcome, language, speak=False)
     if as_json:
         print(
             json.dumps(

@@ -38,3 +38,17 @@ def test_scams_score_above_normal_in_every_language():
 
 def test_otp_warning_is_not_a_scam():
     assert _top(HeuristicTextModel().score("Your OTP is 4821. Never share your OTP with anyone.")) < 0.35
+
+
+def test_family_words_alone_are_not_a_scam_signal():
+    from redflagged.adapters.heuristic_text_model import HeuristicTextModel
+
+    model = HeuristicTextModel()
+    for normal in (
+        "Hi beta, reached home safely. Dinner at 8.",
+        "Mummy call me when free",
+        "Papa happy birthday!",
+    ):
+        assert model.score(normal)["family_emergency"] < 0.35, normal
+    scam = model.score("Mummy accident ho gaya hai, jaldi 20000 rupaye is UPI par bhejo, kisi ko mat batana")
+    assert scam["family_emergency"] >= 0.6

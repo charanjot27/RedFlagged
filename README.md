@@ -86,6 +86,11 @@ throwaway browser can open links.
 Android app (keyboard with a 🚩 key, Share → Red Flagged, "Check with Red Flagged" in the copy
 menu, and unknown-caller warnings): see [mobile/android/README.md](mobile/android/README.md).
 
+Screenshots: install Tesseract (macOS `brew install tesseract tesseract-lang`, Ubuntu
+`apt-get install tesseract-ocr tesseract-ocr-hin tesseract-ocr-pan`) and Red Flagged reads the words
+and links in a screenshot and checks them like a forwarded message. Without it, pictures are
+checked only as photos.
+
 Testing and data tools (see [docs/testing.md](docs/testing.md)):
 
 ```bash

@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Red Flagged</title>
+  <link rel="stylesheet" href="pages.css">
+</head>
+<body class="popup">
+<main>
+  <h1>🚩 Red Flagged</h1>
+  <p id="consent-needed" class="muted" hidden data-i18n="popupNeedConsent"></p>
+
+  <label for="text" data-i18n="popupPaste"></label>
+  <textarea id="text" rows="4" maxlength="8000"></textarea>
+  <button id="check" class="wide" type="button" data-i18n="popupCheck"></button>
+  <p id="status" class="muted" role="status" aria-live="polite"></p>
+  <div id="result" class="result" hidden aria-live="polite">
+    <p id="headline" class="headline"></p>
+    <p id="reply" class="reply"></p>
+    <a id="evidence" target="_blank" rel="noopener noreferrer" hidden data-i18n="seeEvidence"></a>
+  </div>
+
+  <label for="language" data-i18n="popupLanguage"></label>
+  <select id="language">
+    <option value="en">English</option>
+    <option value="hi">हिन्दी</option>
+    <option value="pa">ਪੰਜਾਬੀ</option>
+    <option value="hinglish">Hinglish</option>
+  </select>
+
+  <label class="check"><input type="checkbox" id="floating"> <span data-i18n="popupFloating"></span></label>
+  <label class="check" id="site-row"><input type="checkbox" id="site"> <span id="site-label"></span></label>
+
+  <label for="server" data-i18n="popupServer"></label>
+  <div class="row">
+    <input type="url" id="server" spellcheck="false">
+    <button id="save" type="button" class="secondary" data-i18n="popupSave"></button>
+  </div>
+  <p id="server-status" class="muted" role="status"></p>
+
+  <h2 class="muted" data-i18n="popupRecent"></h2>
+  <ul id="recent" class="recent"></ul>
+</main>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

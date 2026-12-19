@@ -59,6 +59,16 @@ class Api(private val prefs: Prefs) {
         request("POST", "/v1/numbers/$number/report", JSONObject())
     }
 
+    /** "Add Red Flagged to the call": a one-time code to dial in with. */
+    fun protectCall(): ApiJson.Protect = ApiJson.protect(request("POST", "/v1/calls/protect", JSONObject()))
+
+    fun callWarnings(sessionId: String, watchToken: String, since: Int): ApiJson.CallWarnings {
+        val token = URLEncoder.encode(watchToken, "UTF-8")
+        return ApiJson.callWarnings(
+            request("GET", "/v1/calls/protect/$sessionId/alerts?token=$token&since=$since", null, auth = false),
+        )
+    }
+
     private fun request(method: String, path: String, body: JSONObject?, auth: Boolean = true): String {
         val url = URL(prefs.server + path)
         if (url.protocol != "https" && !BuildConfig.DEBUG) {

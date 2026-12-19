@@ -7,6 +7,8 @@ POST /v1/calls/session           live call permission    (rate limited per addre
 POST /v1/devices                 phone app sign-up: returns a device key (rate limited per address)
 GET  /v1/numbers/{number}        how many people reported a caller (X-Api-Key)
 POST /v1/numbers/{number}/report report a scam caller, once per device (X-Api-Key)
+POST /v1/calls/protect           "Add Red Flagged to the call": a one-time code (X-Api-Key)
+GET  /v1/calls/protect/{id}/alerts?token=&since=   live warnings for that call (watch token)
 """
 
 from __future__ import annotations
@@ -14,13 +16,16 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
+import hmac
 import json
 import logging
 import os
+import time
 import uuid
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from redflagged.application.call_protection import ProtectionError
 from redflagged.application.check_item import ChatRef
 from redflagged.application.reply import Outcome
 from redflagged.bootstrap import App, app_from_env
@@ -162,10 +167,32 @@ def post_check(event: Mapping[str, Any], app: App) -> dict[str, Any]:
     return response(202, {"job_id": submission.job_id, "status": "RUNNING"})
 
 
+VIEW_SECONDS = 3600
+
+
+def view_token(app: App, job_id: str, expires: int) -> str:
+    """A read-only link to one result, so "See evidence" opens in any browser without the device key."""
+    secret = hashlib.sha256(b"evidence-view|" + app.fingerprint_key).digest()
+    sig = hmac.new(secret, f"{job_id}|{expires}".encode(), hashlib.sha256).hexdigest()[:32]
+    return f"{expires}.{sig}"
+
+
+def _view_allowed(app: App, job_id: str, token: str) -> bool:
+    expires, _, _sig = token.partition(".")
+    if not expires.isdigit() or int(expires) < time.time():
+        return False
+    return hmac.compare_digest(view_token(app, job_id, int(expires)), token)
+
+
 def get_check(event: Mapping[str, Any], app: App, job_id: str) -> dict[str, Any]:
-    client = _client(event, app)
-    if not _owns(app, client, job_id):
-        raise ApiError(404, "not found")
+    view = str((event.get("queryStringParameters") or {}).get("view") or "")
+    if view:
+        if not _view_allowed(app, job_id, view):
+            raise ApiError(404, "not found")
+    else:
+        client = _client(event, app)
+        if not _owns(app, client, job_id):
+            raise ApiError(404, "not found")
     result = app.service.result(job_id)
     if result is None:
         raise ApiError(404, "not found")
@@ -177,6 +204,8 @@ def get_check(event: Mapping[str, Any], app: App, job_id: str) -> dict[str, Any]
         result["reply"] = app.service.reply.compose(
             Outcome.from_dict(dict(outcome)), language, speak=False
         ).text
+        token = view_token(app, job_id, int(time.time()) + VIEW_SECONDS)
+        result["evidence_path"] = f"evidence.html?job={job_id}&view={token}"
     return response(200, result)
 
 
@@ -266,6 +295,32 @@ def post_number_report(event: Mapping[str, Any], app: App, raw: str) -> dict[str
     return response(202, {"reports": count})
 
 
+def post_protect(event: Mapping[str, Any], app: App) -> dict[str, Any]:
+    from redflagged.bootstrap import call_protection
+
+    client = _client(event, app)
+    try:
+        ticket = call_protection(app).start(str(client["client_id"]))
+    except ProtectionError as exc:
+        raise ApiError(exc.status, str(exc)) from exc
+    log.info("call protection started client=%s", client["client_id"])
+    return response(201, ticket.to_dict())
+
+
+def get_protect_alerts(event: Mapping[str, Any], app: App, session_id: str) -> dict[str, Any]:
+    from redflagged.bootstrap import call_protection
+
+    query = event.get("queryStringParameters") or {}
+    since = str(query.get("since") or "0")
+    try:
+        result = call_protection(app).alerts(
+            session_id, str(query.get("token") or ""), int(since) if since.isdigit() else 0
+        )
+    except ProtectionError as exc:
+        raise ApiError(exc.status, str(exc)) from exc
+    return response(200, result)
+
+
 def _aws_credentials() -> Any:
     import boto3
 
@@ -290,6 +345,10 @@ def handle(
         if route == "POST /v1/calls/session":
             return post_call_session(event, app, credentials)
         number = str((event.get("pathParameters") or {}).get("number") or "")
+        if route == "POST /v1/calls/protect":
+            return post_protect(event, app)
+        if route == "GET /v1/calls/protect/{id}/alerts":
+            return get_protect_alerts(event, app, job_id)
         if route == "POST /v1/devices":
             return post_device(event, app)
         if route == "GET /v1/numbers/{number}":

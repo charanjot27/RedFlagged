@@ -63,4 +63,21 @@
     <string name="call_live_title">कॉल के दौरान लाइव चेतावनी</string>
     <string name="call_live_text">फ़ोन ऐप्स को कॉल सुनने नहीं देते। कॉल को स्पीकर पर रखें और दूसरे फ़ोन या कंप्यूटर पर यह पेज खोलें:</string>
     <string name="report_this_number">इस नंबर की धोखे की शिकायत करें</string>
+    <string name="call_action_add">Red Flagged जोड़ें</string>
+    <string name="protect_add_button">🛡️ इस कॉल में Red Flagged जोड़ें</string>
+    <string name="protect_title">इस कॉल में Red Flagged जोड़ें</string>
+    <string name="protect_getting_code">आपका एक बार का कोड लिया जा रहा है…</string>
+    <string name="protect_steps">1. नीचे का बटन दबाएँ: फ़ोन Red Flagged को डायल करेगा और कोड अपने-आप डालेगा।\n2. कॉल स्क्रीन पर ज़रूरत हो तो पहले Add call, फिर Call दबाएँ।\n3. Red Flagged के जवाब देने पर Merge दबाएँ।\n\nकॉल के दौरान चेतावनियाँ स्क्रीन पर आएँगी।</string>
+    <string name="protect_code">आपका कोड: %1$s</string>
+    <string name="protect_consent">कॉल पर सभी लोग सुनेंगे कि कॉल धोखाधड़ी के लिए जाँची जा रही है। आवाज़ रिकॉर्ड नहीं होती। सुरक्षा 60 मिनट बाद बंद हो जाती है।</string>
+    <string name="protect_call_button">📞 अभी Red Flagged को कॉल करें</string>
+    <string name="protect_not_available">इस सर्वर पर कॉल सुरक्षा अभी चालू नहीं है।</string>
+    <string name="protect_failed">⚠️ कॉल सुरक्षा शुरू नहीं हो सकी। कॉल पर कभी OTP या PIN न बताएँ।</string>
+    <string name="protect_on_title">🛡️ Red Flagged यह कॉल जाँच रहा है</string>
+    <string name="protect_on_text">चेतावनियाँ यहाँ दिखेंगी। कॉल खत्म होने पर Stop दबाएँ।</string>
+    <string name="protect_stop">रोकें</string>
+    <string name="call_live_warn_title">🚩 चेतावनी: शायद धोखा है</string>
+    <string name="call_live_watch_title">⚠️ सावधान रहें</string>
+    <string name="channel_protected">सुरक्षित कॉल</string>
+    <string name="channel_protected_desc">Red Flagged कॉल जाँचते समय लाइव चेतावनियाँ</string>
 </resources>

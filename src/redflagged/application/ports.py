@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -231,6 +231,28 @@ class SandboxRunner(Protocol):
     """Runs a suspicious item in a throwaway computer and returns its raw observation report."""
 
     def run(self, task: SandboxTask) -> dict[str, Any]: ...
+
+
+class SpeechStream(Protocol):
+    """One live transcription. Audio goes in; finished sentences come out. Nothing is stored."""
+
+    async def send_audio(self, pcm16: bytes) -> None: ...
+    async def finish(self) -> None: ...
+    def sentences(self) -> AsyncIterator[str]: ...
+
+
+class SpeechToText(Protocol):
+    async def open(self, sample_rate: int, language: str) -> SpeechStream: ...
+
+
+class CallLine(Protocol):
+    """A phone provider's way of answering our number (Twilio first; Exotel could follow)."""
+
+    content_type: str
+
+    def ask_for_code(self, action_url: str) -> str: ...
+    def protect(self, stream_url: str, session_id: str, stream_token: str, max_seconds: int) -> str: ...
+    def refuse(self) -> str: ...
 
 
 class Workflow(Protocol):

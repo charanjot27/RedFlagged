@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title>Red Flagged settings</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="settings">
+  <h1>🚩 Red Flagged</h1>
+  <p class="muted">We open it before you do. Copy any message, link or picture, then press the shortcut.</p>
+
+  <section id="consent" class="card" hidden>
+    <h2>Before you start</h2>
+    <p>Red Flagged checks only what you choose to send it: what you copied when you press the shortcut, or a file you pick.
+      What we keep: a fingerprint of the item and our answer, for up to 30 days. Originals are deleted within 24 hours.</p>
+    <button type="button" id="agree">I agree</button>
+  </section>
+
+  <form id="form">
+    <h2>Shortcut</h2>
+    <label for="shortcut">Check what you copied with</label>
+    <input type="text" id="shortcut" spellcheck="false" autocomplete="off">
+    <p id="shortcut-note" class="muted"></p>
+
+    <h2>Language of answers</h2>
+    <label for="language" hidden>Language</label>
+    <select id="language">
+      <option value="en">English</option>
+      <option value="hi">हिन्दी</option>
+      <option value="pa">ਪੰਜਾਬੀ</option>
+      <option value="hinglish">Hinglish</option>
+    </select>
+
+    <h2>Options</h2>
+    <label class="check"><input type="checkbox" id="watchLinks"> Offer to check links I copy (nothing is sent unless I click)</label>
+    <label class="check" id="login-row"><input type="checkbox" id="openAtLogin"> Start Red Flagged when I log in</label>
+
+    <h2>Server</h2>
+    <label for="server">Server address</label>
+    <input type="text" id="server" spellcheck="false" autocomplete="off">
+    <p class="muted">Your own computer: http://127.0.0.1:8080 (run <code>redflagged serve</code>). On AWS: the ApiUrl without /v1.</p>
+
+    <p><button type="submit">Save</button> <button type="button" id="test" class="secondary">Check what I copied</button></p>
+    <p id="status" role="status" aria-live="polite"></p>
+  </form>
+</main>
+<script src="settings.js"></script>
+</body>
+</html>

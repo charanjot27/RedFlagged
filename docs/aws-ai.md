@@ -22,6 +22,7 @@ there before switching it on.
 | **Amazon S3** | Keeps uploads for 24 hours and evidence videos for 7 days | Yes | — | Cents |
 | **AWS KMS** | Encrypts everything stored | Yes | — | ~$1/month |
 | **AWS Secrets Manager** | Keeps the Telegram token and API keys out of the code | Yes | — | ~$0.40 per secret per month |
+| **Amazon CloudFront** (with AWS Shield Standard) | One HTTPS address for the web pages and the API (`/v1/*`), with DDoS protection | Yes | `WebHosting` | Per request; free tier covers testing |
 | **Amazon CloudWatch** | Logs (never message text) and alarms | Yes | — | Almost free |
 | **Amazon SNS** | Emails you when an alarm fires | Yes | `AlarmEmail` | Free |
 | **AWS Budgets** | Emails at 25%, 50% and 80% of your monthly limit | Yes | `MonthlyBudgetUsd` | Free |

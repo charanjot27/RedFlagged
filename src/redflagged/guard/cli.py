@@ -120,7 +120,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
     agent_cmd = [a for a in args.agent_cmd if a != "--"]
     if not agent_cmd:
         print(
-            "Give the agent command after --, for example: -- npx @anthropic-ai/claude-code", file=sys.stderr
+            "Give the agent command after --, for example: -- <your AI coding agent command>", file=sys.stderr
         )
         return 2
     commands, cleanup = docker_commands(session, Path(args.policy), args.image, args.env, agent_cmd)

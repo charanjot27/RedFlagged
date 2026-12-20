@@ -258,6 +258,20 @@ WEBHOOK_URL="$(stack_output "$STACK" WebhookUrl)"
 API_URL="$(stack_output "$STACK" ApiUrl)"
 [ "$DRY_RUN" = 1 ] && WEBHOOK_URL="https://dryrun.example/telegram/webhook" && API_URL="https://dryrun.example/v1"
 
+# ---- web pages ------------------------------------------------------------------------------
+
+WEB_BUCKET="$(stack_output "$STACK" WebBucketName)"
+WEB_URL="$(stack_output "$STACK" WebUrl)"
+WEB_DIST="$(stack_output "$STACK" WebDistributionId)"
+[ "$DRY_RUN" = 1 ] && WEB_BUCKET="dryrun-web-bucket" && WEB_URL="https://dryrun.cloudfront.net" && WEB_DIST="EDRYRUN"
+if [ -n "$WEB_BUCKET" ] && [ "$WEB_BUCKET" != "None" ]; then
+  step "Publishing the web pages (Amazon CloudFront)"
+  # The pages call the API on the same address (/v1/* is routed to it), so config.js stays empty.
+  run aws s3 sync "$ROOT/web/" "s3://$WEB_BUCKET/" --delete --only-show-errors
+  run aws cloudfront create-invalidation --distribution-id "$WEB_DIST" --paths "/*" --output text --query Invalidation.Id
+  ok "Web pages are live at $WEB_URL"
+fi
+
 # ---- Telegram -------------------------------------------------------------------------------
 
 step "Connecting your Telegram bot"
@@ -291,6 +305,7 @@ else
 fi
 
 step "Done"
+[ -n "${WEB_URL:-}" ] && [ "$WEB_URL" != "None" ] && printf 'Web address:     %s\n' "$WEB_URL"
 printf 'API address:     %s\n' "${API_URL%/v1}"
 printf 'Telegram webhook: %s\n' "$WEBHOOK_URL"
 printf 'Next: confirm the AWS emails (alarms, budget) in your inbox, then message your bot.\n'

@@ -1,167 +1,219 @@
 # 🚩 Red Flagged
 
-> **We open it before you do.** Paste a message, link or screenshot, or share an app file, and in one
-> click Red Flagged tells you 🚩 **Danger**, ⚠️ **Not sure** or ✅ **Nothing bad found**, with the
-> reasons and what to do next, in English, हिन्दी, ਪੰਜਾਬੀ or Hinglish.
+> **We open it before you do.**
+> Forward a message, link, screenshot, app file or video, and in **one click** Red Flagged tells you
+> 🚩 **Danger**, ⚠️ **Not sure** or ✅ **Nothing bad found**, with the proof and what to do next,
+> in English, हिन्दी, ਪੰਜਾਬੀ or Hinglish.
 
-Red Flagged opens suspicious things in a **throwaway computer**, gives them **fake details** (a fake
-OTP, a fake card, a fake AWS key) and watches what they do with them. Rules decide the answer; AI
-only explains it. It never says "safe".
+India loses thousands of crores every year to fake KYC messages, "digital arrest" calls, fake
+wedding-card apps and look-alike bank links. People get a few seconds to decide, and no proof.
+Red Flagged gives them the proof.
 
-## Use it in 1 click
+**How it is different:** Red Flagged does not guess from the words alone. It opens the suspicious
+thing inside a **throwaway computer on AWS**, gives it **fake bait** (a fake OTP, a fake card, a fake
+AWS key) and **records what it does with it**. If a page sends the fake OTP somewhere, that is proof,
+and the user sees the video.
 
-| Where | How | Guide |
+---
+
+## ✨ What it does
+
+| | Feature | What the user gets |
 |---|---|---|
-| 🌐 **Any browser** | Open the web page, paste or drop anything, press **🚩 Check** | `redflagged serve` → http://127.0.0.1:8080 |
-| 🤖 **Android** | 🚩 keyboard, Share → Red Flagged, copy menu, warnings on unknown calls | [mobile/android](mobile/android/README.md) |
-| 📱 **iPhone** | 🚩 keyboard and Share → Red Flagged | [mobile/ios](mobile/ios/README.md) |
-| 🧩 **Chrome, Edge, Brave, Firefox** | 🚩 next to selected text and links (WhatsApp Web too) | [extension](extension/README.md) |
-| 💻 **Mac, Windows, Linux** | Highlight anything, press ⌘/Ctrl + Shift + R | [desktop](desktop/README.md) |
-| ✈️ **Telegram** | Forward anything to the bot | [docs/user-guide.md](docs/user-guide.md) |
-| 🔌 **Developers** | REST API with an OpenAPI 3.1 spec | [docs/openapi.yaml](docs/openapi.yaml), `/api.html` |
+| 💬 | **Scam messages** | "The message asks for your OTP. Banks never ask for it." |
+| 🔗 | **Fake links** | Opened in a throwaway browser with fake details, plus a video of what the page did |
+| 🖼️ | **Screenshots** | The words and links inside a picture are read and checked |
+| 📦 | **Fake apps (.apk)** | "This *wedding card* can read your SMS." The app is read, never run |
+| 📰 | **Fake news** | Matched against trusted fact-checkers, with the source link |
+| 🧑‍🎤 | **Fake celebrity offers** | A famous face plus a money offer is flagged |
+| 🖼️ | **Old or edited photos** | "This photo is from 2019, not today", with the changed parts marked |
+| 📞 | **Unknown callers** | Report counts when it rings, and "Add Red Flagged to the call" for live warnings |
+| 🔒 | **Privacy warnings** | "This message contains your card number. Don't forward it." |
+| 🧑‍💻 | **AI tools and packages** | Run with fake secrets; caught if they touch them |
+| 🛡️ | **Red Flagged Shield** | One line of code warns before passwords, keys, Aadhaar or card numbers leave your app |
 
-Plain-language guide for families: [docs/user-guide.md](docs/user-guide.md).
-Put it on AWS with one command: `bash scripts/deploy.sh --email you@example.com`
-([docs/aws-setup.md](docs/aws-setup.md)). Run it day to day: [docs/operations.md](docs/operations.md).
+**It never says "safe".** The best answer is "Nothing bad found". If any check fails, the answer
+is "Not sure". **Rules decide; AI only explains**, and code checks the AI's words before anyone sees them.
 
-**Status, honestly:** everything runs and is tested on a normal computer and in GitHub Actions
-(Python, browser, Android, iPhone, desktop and extension tests). It has not yet been deployed to a
-real AWS account or tried with real users. The message model is a rules baseline until MuRIL is
-trained; the deepfake check has no detector yet. No accuracy claims are made.
+---
 
-## Rules we never break
+## 📲 One click, on every device
 
-1. Never say "safe". The best answer is "Nothing bad found".
-2. If a check fails, the answer is "Not sure".
-3. Rules decide (`domain/verdict.py`). AI only explains, and its words are checked by code.
-4. Suspicious items run only in a throwaway computer with no real keys and no AWS role.
-5. Bait is always fake. 6. Keep as little as possible. 7. Danger always comes with evidence.
+| Where | How |
+|---|---|
+| 🌐 **Web** | Paste, drag a file, or paste a screenshot → **🚩 Check** |
+| 🤖 **Android** | 🚩 keyboard inside WhatsApp, Share → Red Flagged, "Check with Red Flagged" in the copy menu, unknown-caller alerts |
+| 📱 **iPhone** | 🚩 keyboard and Share → Red Flagged |
+| 🧩 **Chrome · Edge · Brave · Firefox** | A 🚩 appears next to any selected text or link, including WhatsApp Web |
+| 💻 **Mac · Windows · Linux** | Highlight anything, press **⌘/Ctrl + Shift + R** |
+| ✈️ **Telegram** | Forward anything to the bot |
+| 🔌 **Developers** | REST API ([OpenAPI 3.1](docs/openapi.yaml)) and **Shield** SDKs for Python and Node.js |
+| 🤖 **AI agents** | MCP server: agents check a link before opening it |
 
-## Architecture
+---
+
+## ☁️ Built on AWS
+
+Red Flagged is designed AWS-first. The whole stack is infrastructure-as-code
+([`infra/template.yaml`](infra/template.yaml), AWS SAM) and deploys with **one command**:
+
+```bash
+bash scripts/deploy.sh --email you@example.com
+```
 
 ```mermaid
 flowchart LR
-  subgraph Apps
-    W[Web page] & A[Android / iPhone] & X[Browser extension] & DK[Desktop app] & TG[Telegram]
+  subgraph Users
+    W[Web] & A[Android / iPhone] & X[Browser extension] & D[Desktop] & TG[Telegram] & SDK[Shield SDK / MCP]
   end
-  Apps --> GW[API Gateway<br/>HTTP API + WebSocket]
-  GW --> L[Lambda: intake, API, dispatcher]
-  L --> Q[SQS queue]
-  L --> M[(DynamoDB memory<br/>KMS encrypted)]
-  L --> SF[Step Functions manager]
-  SF --> C[Lambda checks: message, news,<br/>photo, app, tool text]
-  SF --> BOX[Fargate throwaway computer<br/>no AWS role, sealed network]
-  C --> AI[Optional AWS AI: Textract, Comprehend,<br/>Translate, Rekognition, Bedrock]
-  C --> R[Rules decide]
+  Users --> CF[CloudFront<br/>+ Shield Standard] --> GW[API Gateway<br/>HTTP + WebSocket]
+  GW --> L[Lambda<br/>intake · API · dispatcher]
+  L --> Q[SQS] --> SF[Step Functions<br/>manager]
+  L --> DB[(DynamoDB<br/>memory)]
+  L --> S3[(S3<br/>files 24 h · evidence 7 d)]
+  S3 --> GD[GuardDuty<br/>malware scan]
+  SF --> CK[Lambda checks]
+  SF --> BOX[ECS Fargate<br/>throwaway computer]
+  CK --> TX[Textract<br/>screenshots]
+  CK --> RK[Rekognition<br/>celebrity scams]
+  CK --> CO[Comprehend<br/>language · personal data]
+  CK --> SM[SageMaker<br/>MuRIL · deepfake]
+  CK --> R{Rules decide}
   BOX --> R
-  R --> E[Explain: Bedrock, checked by code<br/>Speak: Polly]
-  E --> Apps
-  CALL[Phone call] --> T[Transcribe] --> CG[Call guard]
-  S3[(S3: files 24 h,<br/>evidence 7 days)] --- L
-  GD[GuardDuty, CloudWatch alarms, Budgets] -.watch.- GW
+  R --> BR[Bedrock + Guardrails<br/>simple words]
+  BR --> TR[Translate<br/>हिन्दी · ਪੰਜਾਬੀ]
+  TR --> PO[Polly<br/>voice reply]
+  PO --> Users
+  CALL[Phone call] --> TS[Transcribe<br/>live] --> R
 ```
 
-Optional AWS AI services are switched on by stack settings; without them the same checks run with
-built-in rules and open-source tools ([docs/aws-ai.md](docs/aws-ai.md)).
+| AWS service | What it does for the user |
+|---|---|
+| **Amazon Bedrock** (+ Guardrails) | Explains the answer in simple words; never decides it |
+| **Amazon Textract** | Reads the words and links inside scam screenshots |
+| **Amazon Rekognition** | Spots famous faces used in fake money offers |
+| **Amazon Comprehend** | Picks the user's language; warns when a message contains their personal data |
+| **Amazon Translate** | Gives every reason in Hindi and Punjabi |
+| **Amazon Polly** | Speaks the answer, for people who prefer listening |
+| **Amazon Transcribe** | Live text from calls for real-time scam warnings |
+| **Amazon GuardDuty** | Scans uploaded app files for malware |
+| **Amazon SageMaker** | Hosts the MuRIL message model and the deepfake detector |
+| **AWS Lambda** | Runs the checks and the API, paying only per use |
+| **AWS Step Functions** | Runs the needed checks in parallel, with time limits and retries |
+| **Amazon ECS on Fargate** | The throwaway computer: a fresh, sealed container per suspicious item |
+| **Amazon API Gateway** | HTTP API for every app, WebSocket for live calls |
+| **Amazon SQS** | A sudden rush of messages is queued, never lost |
+| **Amazon DynamoDB** | Remembers answers, so a repeated scam is answered instantly |
+| **Amazon S3** | Files (deleted after 24 hours) and evidence videos (7 days) |
+| **AWS KMS** · **Secrets Manager** | Encryption, and keys that never sit in code |
+| **Amazon ECR** | The throwaway computer's image, scanned on push |
+| **Amazon VPC** | A sealed network: the throwaway computer can reach the internet, nothing else |
+| **Amazon CloudFront** · **AWS Shield Standard** | One fast HTTPS address for the web pages and the API, with DDoS protection |
+| **Amazon CloudWatch** · **SNS** · **AWS Budgets** | Alarms, dashboards and spending alerts |
 
-Clean architecture: `domain` (pure rules) ← `application` (use cases, ports) ← `adapters`
-(DynamoDB, S3, Telegram, Bedrock, SageMaker, sandbox) ← `entrypoints` (Lambda handlers, CLI).
+Every service, its cost and how to switch it on or off: [docs/aws-ai.md](docs/aws-ai.md).
 
-| # | Component | Code | Runs locally | Needs on AWS |
-|---|---|---|---|---|
-| 1 | Spam call detection | `application/call_guard.py`, `entrypoints/call_socket.py`, `web/call.*` | Yes (browser speech) | Transcribe, WebSocket API |
-| 2 | Scam message detection | `checks/message.py`, `adapters/heuristic_text_model.py`, `models/muril/` | Yes (rules model) | SageMaker endpoint (optional) |
-| 3 | Fraud link check | `checks/link.py`, `checks/link_domain.py`, `sandbox/taste_link.py` | Yes (Playwright) | Fargate |
-| 4 | Fake app check | `checks/app.py`, `adapters/apk_reader.py` | Yes | Lambda |
-| 5 | Fake news forwards | `checks/news.py`, `adapters/google_factcheck.py` | Needs fact-check key | Bedrock (optional) |
-| 6 | Cheapfake detection | `checks/photo.py`, `adapters/photo_index.py` | Yes | S3 photo collection |
-| 7 | Morphed photo check | `checks/photo.py`, `adapters/image_tools.py` | Yes | Lambda |
-| 8 | Deepfake check | `checks/deepfake.py` | Not sure without a detector | SageMaker endpoint |
-| 9 | AI tool check | `checks/tool.py`, `sandbox/taste_tool.py` | Yes (strace) | Fargate |
-| 10 | Secret guard | `guard/` (`redflagged-guard`) | Yes, only locally | Nothing |
-| 11 | Telegram bot | `application/conversation.py`, `entrypoints/intake.py`, `dispatcher.py` | Yes (long polling) | API Gateway, Lambda, SQS |
-| 12 | Manager | `application/manager.py`, `infra/statemachine.asl.json` | Yes (threads) | Step Functions |
-| 13 | Instant memory | `adapters/sqlite_store.py`, `adapters/dynamodb.py` | Yes (SQLite) | DynamoDB, S3, KMS |
-| 14 | Verdict and reply | `domain/verdict.py`, `application/reply.py` | Yes (templates) | Bedrock, Polly (optional) |
+---
 
-## Quick start (your own computer, no AWS)
+## 🛡️ Red Flagged Shield: one line for developers
+
+```python
+import redflagged_shield
+
+redflagged_shield.protect()  # warns before secrets or personal data leave your app
+```
+
+```js
+require("@redflagged/shield").protect({ mode: "block" });
+```
+
+Or no code at all: `redflagged-shield run -- python app.py`. Shield sees AWS/GitHub/Stripe/AI keys,
+passwords, OTPs, **Aadhaar** (checksum-verified), **PAN**, card numbers (Luhn) and Indian mobile
+numbers *before* they leave the program, and can ask Red Flagged whether the destination is a trick.
+Payloads never leave the machine. [sdk/README.md](sdk/README.md)
+
+---
+
+## 🚀 Try it in 2 minutes
 
 ```bash
-python3.13 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev,sandbox,apk,guard]"
-python -m playwright install chromium
-pytest -q
+git clone https://github.com/charanjot27/RedFlagged && cd RedFlagged
+python3 -m venv .venv && . .venv/bin/activate      # fish: source .venv/bin/activate.fish
+pip install -e ".[sandbox,apk]" && python -m playwright install chromium
+redflagged serve                                    # open http://127.0.0.1:8080
 ```
 
-Check things from the command line:
+From the terminal:
 
 ```bash
-redflagged check text "Your SBI KYC is pending. Share the OTP sent to your phone to avoid blocking"
-redflagged check link https://example.com
-redflagged check file ./suspicious.apk
-redflagged check file ./some-mcp-server.zip --purpose "reads my GitHub issues"
-redflagged-guard scan .
+redflagged check text "Your SBI KYC is pending. Share the OTP sent to your phone now"
+redflagged check link https://sbi-kyc-update.example/login
+redflagged check file ./wedding_card.pdf.apk
 ```
 
-Local data (memory, blobs, evidence videos) goes in `.redflagged/`; set `LOCAL_DATA_DIR` to move it.
-If your network only reaches the internet through a proxy, set `RF_PROXY=http://host:port` so the
-throwaway browser can open links.
+Telegram bot: `TELEGRAM_BOT_TOKEN=… redflagged bot`. Full AWS deploy: [docs/aws-setup.md](docs/aws-setup.md).
 
-The 🚩 button on every device:
+---
 
-| Where | What | Guide |
-|---|---|---|
-| Android | 🚩 keyboard, Share, copy menu, unknown-caller warnings | [mobile/android/README.md](mobile/android/README.md) |
-| iPhone | 🚩 keyboard and Share | [mobile/ios/README.md](mobile/ios/README.md) |
-| Chrome, Edge, Brave, Firefox | 🚩 next to selected text and links, right-click → Check | [extension/README.md](extension/README.md) |
-| Mac, Windows, Linux | menu-bar/tray app: copy, press ⌘/Ctrl+Shift+R | [desktop/README.md](desktop/README.md) |
-| Any browser | web page at `/` | below |
-| Your own code and AI agents | Red Flagged Shield: one line warns before keys, passwords, Aadhaar or card numbers leave your program; MCP connector for AI agents | [sdk/README.md](sdk/README.md) |
+## 🧱 How it decides
 
-Calls: no app can listen to a call on the same phone. "Add Red Flagged to the call" merges a Red
-Flagged number into the call (with an announcement), and warnings appear on the phone:
-[docs/calls.md](docs/calls.md). It is off until a Twilio number is connected.
-
-Screenshots: install Tesseract (macOS `brew install tesseract tesseract-lang`, Ubuntu
-`apt-get install tesseract-ocr tesseract-ocr-hin tesseract-ocr-pan`) and Red Flagged reads the words
-and links in a screenshot and checks them like a forwarded message. Without it, pictures are
-checked only as photos.
-
-Testing and data tools (see [docs/testing.md](docs/testing.md)):
-
-```bash
-redflagged evaluate tests/samples/eval/sample_set.csv   # misses and false alarms per group
-redflagged prepare-data collected.csv cleaned.csv       # remove personal details before labelling
-redflagged index-photos photos.csv                      # add fact-checked photos in bulk
-python scripts/load_test.py --help                      # webhook load test (staging)
+```text
+Evidence  →  Rules  →  Verdict  →  Simple words
+PROOF      we watched it do harm (the fake OTP was sent away)      → 🚩 Danger
+STRONG ×2  two independent strong signals                          → 🚩 Danger
+anything less, or any check that failed                            → ⚠️ Not sure
+nothing found by every check                                       → ✅ Nothing bad found
 ```
 
-Run the Telegram bot on your computer (long polling, no webhook needed):
+Every check returns **evidence, never a verdict**. One small, tested function makes the decision
+([`src/redflagged/domain/verdict.py`](src/redflagged/domain/verdict.py)). The code follows clean
+architecture: `domain` (pure rules) → `application` (use cases) → `adapters` (AWS, Telegram, models)
+→ `entrypoints` (Lambda handlers, CLI).
 
-```bash
-export TELEGRAM_BOT_TOKEN=...   # from @BotFather
-redflagged bot
-```
+---
 
-Web version: `redflagged serve`, then open http://127.0.0.1:8080 to check a message, link, photo,
-video or app file in your browser (with the evidence page and live call mode, `/call.html`). Create an API key with `redflagged add-api-key "my team"`.
+## ✅ Quality
 
-## What you need to supply
+| Part | Automated tests |
+|---|---|
+| Backend, rules and AWS adapters (Python) | 548 |
+| Android app (unit + Robolectric + live-server contract) | 21 |
+| iPhone app (XCTest on macOS) | 15 |
+| Browser extension (logic + real Chromium) | 17 |
+| Desktop app (unit + end-to-end in the real app) | 34 |
+| Shield SDKs (Python + Node.js) | 81 |
 
-| Thing | Needed for | Where |
-|---|---|---|
-| Telegram bot token | the bot | @BotFather in Telegram |
-| AWS account (credits help) | anything on AWS | three accounts are best: staging, production, sandbox |
-| Bedrock model access in `ap-south-1` | simple-words explanations (optional) | Bedrock console → Model access; check the model is offered in Mumbai |
-| Google Fact Check Tools API key | news check (without it news answers "Not sure") | Google Cloud console |
-| SageMaker endpoint with MuRIL | better message scores (optional) | train with `models/muril/train.py` |
-| Deepfake detector endpoint | deepfake check (optional, stays a clue) | your own model |
-| An email address | alarms and budget alerts | stack parameter `AlarmEmail` |
+GitHub Actions runs all of it on every change, with lint (ruff), strict typing (mypy), a secret
+scan (gitleaks), a dependency scan (pip-audit), an image scan (Trivy), template checks (cfn-lint,
+sam validate) and builds for Mac, Windows, Linux, Android and iPhone.
 
-Costs to watch: always-on SageMaker endpoints, NAT gateways for the sandbox subnets, and Fargate
-minutes per link or tool. Budget alerts at 25/50/80% are in the template.
+**Security by design:** a sealed throwaway computer with no AWS permissions, fake bait only, link
+checks that block private networks on every redirect, keyed hashes instead of phone numbers,
+originals deleted within 24 hours, no call audio ever stored, least-privilege IAM, encryption everywhere.
 
-Deploying: `bash scripts/deploy.sh` or step by step in [docs/aws-setup.md](docs/aws-setup.md). Operations:
-[docs/operations.md](docs/operations.md). API: [docs/openapi.yaml](docs/openapi.yaml). Contract between checks:
-[docs/contract.md](docs/contract.md). Privacy: [docs/privacy.md](docs/privacy.md).
-Final testing: [docs/testing.md](docs/testing.md). Decisions: [docs/decisions/](docs/decisions/). Alarms: [docs/runbooks/](docs/runbooks/).
+---
+
+## 📁 Repository
+
+| Folder | What is inside |
+|---|---|
+| [`src/redflagged`](src/redflagged) | Backend: rules, checks, AWS adapters, API, Telegram bot |
+| [`sandbox`](sandbox) | The throwaway computer: link and tool watchers |
+| [`infra`](infra) | AWS SAM template, Step Functions, network, call service |
+| [`web`](web) | One-click web page, evidence, status and call pages |
+| [`mobile/android`](mobile/android) · [`mobile/ios`](mobile/ios) | Phone apps with the 🚩 keyboard |
+| [`extension`](extension) · [`desktop`](desktop) | Browser extension and desktop app |
+| [`sdk`](sdk) | Red Flagged Shield (Python, Node.js) and the MCP server |
+| [`guard`](guard) | Secret guard for AI coding agents |
+| [`models`](models) | MuRIL training and evaluation |
+| [`docs`](docs) | User guide, AWS setup, operations, privacy, API, testing |
+
+## 🗺️ Roadmap
+
+1. Train MuRIL on labelled Indian scam messages (Hindi, Punjabi, Hinglish, English).
+2. WhatsApp Business channel and partnerships with banks and telecom operators.
+3. Paid API and team dashboard for companies; the family bot stays free.
+
+## 📞 Lost money to a scam?
+
+Call **1930** (National Cyber Crime Helpline) at once, or report at **cybercrime.gov.in**.

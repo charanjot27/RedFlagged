@@ -2,7 +2,7 @@
 
 Protocol: JSON-RPC 2.0, one message per line, MCP 2025-06-18. No dependencies.
 
-    claude mcp add redflagged -- redflagged-shield mcp
+    Add to any MCP client with the command: redflagged-shield mcp
 """
 
 from __future__ import annotations

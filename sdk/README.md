@@ -11,7 +11,7 @@ the request before a single byte is sent.
   (Python); `http`, `https`, `fetch` (Node.js).
 * **Your data stays on your machine.** Requests are checked inside your own program. Nothing you send
   is ever uploaded to Red Flagged.
-* Plus an **MCP server**, so AI agents (Claude Code, Claude Desktop, Cursor…) check links, messages and
+* Plus an **MCP server**, so AI agents and assistants (any MCP client) check links, messages and
   files with Red Flagged before they open or install anything.
 
 ## Python
@@ -150,11 +150,8 @@ A device key is created once and kept in `~/.redflagged/shield.json`, readable o
 
 AI coding agents open links, install packages and copy text around. Give them Red Flagged:
 
-```bash
-claude mcp add redflagged -- redflagged-shield mcp
-```
-
-Claude Desktop (`claude_desktop_config.json`):
+Add it to any MCP client (AI coding agents, desktop assistants, IDEs). The command is
+`redflagged-shield mcp`; most clients take a config like this:
 
 ```json
 {

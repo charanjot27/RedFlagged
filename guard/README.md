@@ -35,7 +35,7 @@ docker build -f guard/Dockerfile.proxy -t redflagged-guard-proxy .
 ```bash
 redflagged-guard scan ~/code/shop
 redflagged-guard prepare ~/code/shop --out ~/agent-copies/shop --policy guard/examples/policy.json
-redflagged-guard run --session <id> --policy guard/examples/policy.json --env ANTHROPIC_API_KEY -- npx -y @anthropic-ai/claude-code
+redflagged-guard run --session <id> --policy guard/examples/policy.json --env AGENT_API_KEY -- <your AI coding agent command>
 redflagged-guard review --session <id>
 redflagged-guard apply --session <id>
 ```

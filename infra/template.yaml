@@ -111,6 +111,13 @@ Parameters:
     Type: String
     Default: ""
     Description: 'Secrets Manager JSON {"auth_token": "..."} for Twilio.'
+  WebHosting:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: >-
+      Serve the web pages and the API together from one Amazon CloudFront address (HTTPS, AWS Shield
+      Standard included). The deploy script uploads web/ to the WebBucket.
   WebOrigin:
     Type: String
     Default: ""
@@ -148,6 +155,7 @@ Rules:
         AssertDescription: JoinNumber is required when TelephonyEnabled is true.
 
 Conditions:
+  WebHostingOn: !Equals [!Ref WebHosting, "true"]
   HasWebOrigin: !Not [!Equals [!Ref WebOrigin, ""]]
   TelephonyOn: !Equals [!Ref TelephonyEnabled, "true"]
   HasTwilioSecret: !Not [!Equals [!Ref TwilioSecretArn, ""]]
@@ -1207,7 +1215,100 @@ Resources:
       TreatMissingData: notBreaching
       AlarmActions: [!Ref AlarmTopic]
 
+  # ---------------------------------------------------------------- web pages (CloudFront)
+  # One HTTPS address for everything: the pages come from a private S3 bucket, and /v1/* goes to the
+  # API, so the browser never needs cross-site permissions. CloudFront includes AWS Shield Standard.
+  WebBucket:
+    Type: AWS::S3::Bucket
+    Condition: WebHostingOn
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration: *no_public
+      OwnershipControls: *owner_enforced
+
+  WebOriginAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Condition: WebHostingOn
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "redflagged-${Stage}-web"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  WebDistribution:
+    Type: AWS::CloudFront::Distribution
+    Condition: WebHostingOn
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub "Red Flagged ${Stage}"
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_200  # includes edge locations in India
+        Origins:
+          - Id: pages
+            DomainName: !GetAtt WebBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt WebOriginAccess.Id
+            S3OriginConfig: {OriginAccessIdentity: ""}
+          - Id: api
+            DomainName: !Sub "${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+            CustomOriginConfig: {OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2]}
+        DefaultCacheBehavior:
+          TargetOriginId: pages
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # Managed-CachingOptimized
+          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03  # Managed-SecurityHeadersPolicy
+        CacheBehaviors:
+          - PathPattern: /v1/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad          # Managed-CachingDisabled
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # Managed-AllViewerExceptHostHeader
+            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+        ViewerCertificate: {CloudFrontDefaultCertificate: true}
+
+  WebBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: WebHostingOn
+    Properties:
+      Bucket: !Ref WebBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: CloudFrontReadsPages
+            Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub "arn:${AWS::Partition}:s3:::${WebBucket}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${WebDistribution}"
+          - Sid: TlsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${WebBucket}"
+              - !Sub "arn:${AWS::Partition}:s3:::${WebBucket}/*"
+            Condition: {Bool: {"aws:SecureTransport": "false"}}
+
 Outputs:
+  WebUrl:
+    Condition: WebHostingOn
+    Description: Open this to use Red Flagged in a browser (pages and API on one HTTPS address).
+    Value: !Sub "https://${WebDistribution.DomainName}"
+  WebBucketName:
+    Condition: WebHostingOn
+    Value: !Ref WebBucket
+  WebDistributionId:
+    Condition: WebHostingOn
+    Value: !Ref WebDistribution
   WebhookUrl:
     Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/telegram/webhook"
   ApiUrl:
